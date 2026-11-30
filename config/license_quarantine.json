@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "policy": "100% Commercial-Clean MIT / Apache-2.0 / BSD Runtime Stack",
+  "forbidden_packages": {
+    "pymupdf": "AGPL-3.0 (Network copyleft SaaS contamination)",
+    "pymupdf4llm": "AGPL-3.0 (Depends on PyMuPDF AGPL-3.0)",
+    "fitz": "AGPL-3.0 (PyMuPDF import alias)",
+    "marker": "CC-BY-NC-SA-4.0 (Non-commercial pretrained weights)",
+    "marker_pdf": "CC-BY-NC-SA-4.0 (Non-commercial pretrained weights)",
+    "marker-pdf": "CC-BY-NC-SA-4.0 (Non-commercial pretrained weights)",
+    "mineru": "Custom Commercial Clause ($20M/100M MAU + attribution)",
+    "magic-pdf": "Custom Commercial Clause (MinerU legacy package)",
+    "magic_pdf": "Custom Commercial Clause (MinerU legacy import)",
+    "surya": "CC-BY-NC-SA-4.0 (Non-commercial OCR weights)",
+    "surya-ocr": "CC-BY-NC-SA-4.0 (Non-commercial OCR weights)",
+    "surya_ocr": "CC-BY-NC-SA-4.0 (Non-commercial OCR weights)",
+    "open-webui": "Custom Open WebUI License (>50-user branding trap)",
+    "open_webui": "Custom Open WebUI License (>50-user branding trap)",
+    "firecrawl": "AGPL-3.0 (Network copyleft crawler)"
+  },
+  "forbidden_license_prefixes": [
+    "AGPL",
+    "GPL",
+    "SSPL",
+    "CPML",
+    "CC-BY-NC"
+  ],
+  "approved_stack": {
+    "docling": "MIT (pypdfium2 + RapidOCR / Granite-Docling)",
+    "pypdfium2": "Apache-2.0 / BSD-3-Clause",
+    "rapidocr": "Apache-2.0",
+    "pypdf": "BSD-3-Clause",
+    "pdfplumber": "MIT",
+    "lightrag-hku": "MIT",
+    "qdrant-client": "Apache-2.0",
+    "ollama": "MIT",
+    "zstandard": "BSD-3-Clause",
+    "httpx": "BSD-3-Clause"
+  }
+}

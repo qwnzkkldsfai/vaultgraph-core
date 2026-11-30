@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "description": "6 multi-hop sample queries verifying Graph+RRF cross-framework entity bridging over baseline keyword matching.",
+  "queries": [
+    {
+      "id": "SQ-01",
+      "query": "How do adapter backdoor risks relate to training shard cryptographic hashing?",
+      "expected_sections": ["SAMPLE-GOV:DATA-POISON-01", "SAMPLE-LLM:LLM04"]
+    },
+    {
+      "id": "SQ-02",
+      "query": "Which governance control enforces kill-switch accountability alongside EU high-risk stop mechanisms?",
+      "expected_sections": ["SAMPLE-AIACT:Art-14", "SAMPLE-RMF:GOVERN-1.2"]
+    },
+    {
+      "id": "SQ-03",
+      "query": "Which ASVS control pairs with NIST input length and canonical encoding checks against CWE-89?",
+      "expected_sections": ["SAMPLE-ASVS:V5.3.4", "SAMPLE-NIST:SI-10"]
+    },
+    {
+      "id": "SQ-04",
+      "query": "How does constant-time MAC session validation connect to zero hardcoded service token storage?",
+      "expected_sections": ["SAMPLE-ASVS:V3.5.1", "SAMPLE-NIST:IA-5"]
+    },
+    {
+      "id": "SQ-05",
+      "query": "What mitigates upstream dataset manipulation before fine-tuning?",
+      "expected_sections": ["SAMPLE-GOV:DATA-POISON-01", "SAMPLE-LLM:LLM04"]
+    },
+    {
+      "id": "SQ-06",
+      "query": "How should untrusted strings at persistence boundaries handle canonical payload parsing?",
+      "expected_sections": ["SAMPLE-ASVS:V5.3.4", "SAMPLE-NIST:SI-10"]
+    }
+  ]
+}
