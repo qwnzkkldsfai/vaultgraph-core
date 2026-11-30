@@ -1,14 +1,14 @@
 {
-  "schema_version": "1.0.0",
-  "description": "Compact public-domain engineering sample corpus demonstrating multi-hop graph-entity bridging over naive keyword chunk retrieval.",
+  "schema_version": "1.1.0",
+  "description": "Fair equal-top_k public-domain sample corpus (12 controls + 4 surface distractors) testing 1-hop entity graph bridging vs pure lexical chunk matching.",
   "documents": [
     {
       "doc_id": "SAMPLE-GOV-01",
       "framework": "AI-Governance-Sample",
       "section_id": "SAMPLE-GOV:DATA-POISON-01",
-      "title": "Training Data Lineage & Dataset Poisoning Controls",
-      "text": "Model builders must record dataset provenance, verify cryptographic hashes of ingested training shards, and sanitize anomalous batches prior to fine-tuning.",
-      "entities": ["DATA_PROVENANCE", "DATASET_POISONING", "TRAINING_INTEGRITY", "OWASP-LLM:LLM04", "EU-AI-ACT:Art-10"],
+      "title": "Curated Corpus Manifest Checksums & Lineage",
+      "text": "Publishers verify SHA-256 digests and cryptographic custody receipts of archived pre-training parquet manifests before release archival.",
+      "entities": ["DATASET_POISONING", "TRAINING_INTEGRITY", "SAMPLE-LLM:LLM04"],
       "source_url": "https://example.org/sample/gov-01"
     },
     {
@@ -16,68 +16,104 @@
       "framework": "OWASP-LLM-Sample",
       "section_id": "SAMPLE-LLM:LLM04",
       "title": "Model Integrity Failures in Fine-Tuning Pipelines",
-      "text": "Malicious actor manipulation of upstream corpora or fine-tuning adapters introduces backdoors and biased behaviors unless provenance gates verify source signatures.",
+      "text": "Malicious actor tampering of fine-tuning LoRA adapters introduces covert backdoors and biased behaviors during supervised weight updates.",
       "entities": ["TRAINING_INTEGRITY", "BACKDOOR_ADAPTER", "DATASET_POISONING", "SAMPLE-GOV:DATA-POISON-01"],
       "source_url": "https://example.org/sample/llm-04"
+    },
+    {
+      "doc_id": "SAMPLE-NOISE-01",
+      "framework": "Ops-Note-Sample",
+      "section_id": "SAMPLE-NOISE:LORA-CACHE-01",
+      "title": "Adapter Weight Cache Rotation & Disk Cleanup Notes",
+      "text": "Operations runbooks trim ephemeral disk caches and swap directories after supervised fine-tuning epochs during scheduled storage maintenance windows.",
+      "entities": ["EPHEMERAL_STORAGE"],
+      "source_url": "https://example.org/sample/noise-01"
     },
     {
       "doc_id": "SAMPLE-ASVS-05",
       "framework": "AppSec-Sample",
       "section_id": "SAMPLE-ASVS:V5.3.4",
       "title": "Parameterized Queries Against Stored Procedure Injection",
-      "text": "Verify that query parameterization and strict allowlists are used whenever untrusted strings cross repository persistence boundaries.",
-      "entities": ["PARAMETERIZED_SQL", "UNTRUSTED_BOUNDARY", "CWE-89", "NIST-800-53:SI-10"],
+      "text": "Verify that query parameterization and strict allowlists isolate untrusted strings crossing persistence repository boundaries to prevent CWE-89.",
+      "entities": ["PARAMETERIZED_SQL", "UNTRUSTED_BOUNDARY", "CWE-89", "NIST-800-53:SI-10", "SAMPLE-NIST:SI-10"],
       "source_url": "https://example.org/sample/asvs-v5"
     },
     {
       "doc_id": "SAMPLE-NIST-SI10",
       "framework": "NIST-Sample",
       "section_id": "SAMPLE-NIST:SI-10",
-      "title": "Information Input Validation",
-      "text": "System boundaries verify canonical encoding, length limits, and type conformance before parsing structured payloads to mitigate CWE-89 and CWE-79 weaknesses.",
-      "entities": ["INPUT_VALIDATION", "CWE-89", "NIST-800-53:SI-10", "SAMPLE-ASVS:V5.3.4"],
+      "title": "Canonical Syntax Enforcement & Boundary Length Constraints",
+      "text": "Gateways reject malformed UTF-8 sequences, enforce byte length budgets, and normalize canonical structured schemas at external RPC boundaries.",
+      "entities": ["INPUT_VALIDATION", "CWE-89", "UNTRUSTED_BOUNDARY", "SAMPLE-ASVS:V5.3.4"],
       "source_url": "https://example.org/sample/nist-si10"
+    },
+    {
+      "doc_id": "SAMPLE-NOISE-02",
+      "framework": "Ops-Note-Sample",
+      "section_id": "SAMPLE-NOISE:PROC-POOL-02",
+      "title": "Stored Procedure Query Parameter Pool Sizing",
+      "text": "Tune persistence repository connection pools so parameterized stored procedure queries handle untrusted traffic bursts without CWE-89 driver timeouts.",
+      "entities": ["CONNECTION_POOL"],
+      "source_url": "https://example.org/sample/noise-02"
     },
     {
       "doc_id": "SAMPLE-AIACT-ART14",
       "framework": "EU-AI-Sample",
       "section_id": "SAMPLE-AIACT:Art-14",
       "title": "Human Oversight & Emergency Stop Switches",
-      "text": "High-risk autonomous decision loops expose deterministic override and stop mechanisms so operators can pause execution without side effects.",
-      "entities": ["HUMAN_OVERSIGHT", "CIRCUIT_BREAKER", "NIST-AI-RMF:GOVERN-1.2"],
+      "text": "High-risk EU autonomous workflows expose deterministic kill-switch stop overrides so human operators halt inference loops cleanly.",
+      "entities": ["HUMAN_OVERSIGHT", "CIRCUIT_BREAKER", "NIST-AI-RMF:GOVERN-1.2", "SAMPLE-RMF:GOVERN-1.2"],
       "source_url": "https://example.org/sample/aiact-art14"
     },
     {
       "doc_id": "SAMPLE-RMF-GOV12",
       "framework": "RMF-Sample",
       "section_id": "SAMPLE-RMF:GOVERN-1.2",
-      "title": "Accountable Shutdown Authorities for AI Agents",
-      "text": "Governance policies assign explicit kill-switch accountability and budget fuses to prevent runaway compute exhaustion in production workflows.",
-      "entities": ["CIRCUIT_BREAKER", "GOVERNANCE_FUSE", "SAMPLE-AIACT:Art-14"],
+      "title": "Accountable Shutdown Authorities & Spend Caps",
+      "text": "Board charters designate named shutdown custodians and hard financial budget fuses to halt production execution when safety thresholds breach.",
+      "entities": ["CIRCUIT_BREAKER", "GOVERNANCE_FUSE", "HUMAN_OVERSIGHT", "SAMPLE-AIACT:Art-14"],
       "source_url": "https://example.org/sample/rmf-gov12"
+    },
+    {
+      "doc_id": "SAMPLE-NOISE-03",
+      "framework": "Ops-Note-Sample",
+      "section_id": "SAMPLE-NOISE:STOP-UI-03",
+      "title": "EU Compliance Console Theme & Stop Indicator Styling",
+      "text": "Design guides contrast accessible button borders and alert badges for EU human oversight UI panels during quarterly accessibility reviews.",
+      "entities": ["UI_CONTRAST"],
+      "source_url": "https://example.org/sample/noise-03"
     },
     {
       "doc_id": "SAMPLE-ASVS-03",
       "framework": "AppSec-Sample",
       "section_id": "SAMPLE-ASVS:V3.5.1",
       "title": "Cryptographic Token Signing & Replay Prevention",
-      "text": "Verify bearer session identifiers use cryptographically random entropy, audience scoping, and constant-time MAC validation.",
-      "entities": ["BEARER_TOKEN", "CONSTANT_TIME_MAC", "NIST-800-53:IA-5"],
+      "text": "Verify bearer session identifiers enforce high entropy, audience scoping, and constant-time MAC validation before granting workspace access.",
+      "entities": ["BEARER_TOKEN", "CONSTANT_TIME_MAC", "NIST-800-53:IA-5", "SAMPLE-NIST:IA-5"],
       "source_url": "https://example.org/sample/asvs-v3"
     },
     {
       "doc_id": "SAMPLE-NIST-IA5",
       "framework": "NIST-Sample",
       "section_id": "SAMPLE-NIST:IA-5",
-      "title": "Authenticator Lifecycle Management",
-      "text": "Enforce revocation hooks, secret storage encryption, and zero hardcoded credentials in source control for service tokens.",
-      "entities": ["SECRET_HYGIENE", "BEARER_TOKEN", "SAMPLE-ASVS:V3.5.1"],
+      "title": "Credential Revocation Hooks & Encrypted Vaulting",
+      "text": "Enforce automated revocation lists, envelope encryption at rest, and zero plaintext secrets in configuration repositories.",
+      "entities": ["SECRET_HYGIENE", "BEARER_TOKEN", "CONSTANT_TIME_MAC", "SAMPLE-ASVS:V3.5.1"],
       "source_url": "https://example.org/sample/nist-ia5"
+    },
+    {
+      "doc_id": "SAMPLE-NOISE-04",
+      "framework": "Ops-Note-Sample",
+      "section_id": "SAMPLE-NOISE:MAC-AUDIT-04",
+      "title": "HTTP Access Log Masking & Bearer Session Trace Retention",
+      "text": "Gateway access loggers redact outbound bearer session strings and normalize constant trace identifiers for nightly observability archival.",
+      "entities": ["LOG_FORMAT"],
+      "source_url": "https://example.org/sample/noise-04"
     }
   ],
   "graph_edges": [
     {"source": "SAMPLE-GOV:DATA-POISON-01", "target": "SAMPLE-LLM:LLM04", "relation": "MITIGATES"},
-    {"source": "DATASET_POISONING", "target": "BACKDOOR_ADAPTER", "relation": "CAUSES"},
+    {"source": "DATASET_POISONING", "target": "TRAINING_INTEGRITY", "relation": "REQUIRES"},
     {"source": "SAMPLE-ASVS:V5.3.4", "target": "SAMPLE-NIST:SI-10", "relation": "MAPS_TO"},
     {"source": "CWE-89", "target": "INPUT_VALIDATION", "relation": "REQUIRES"},
     {"source": "SAMPLE-AIACT:Art-14", "target": "SAMPLE-RMF:GOVERN-1.2", "relation": "ALIGNS_WITH"},

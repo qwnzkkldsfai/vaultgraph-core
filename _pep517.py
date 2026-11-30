@@ -6,24 +6,31 @@ import base64
 import csv
 import hashlib
 import io
+import tarfile
 import tomllib
 import zipfile
 from pathlib import Path
 from typing import Any
 
-SKIP_DIRS = {"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+SKIP_DIRS = {"__pycache__", ".git", ".venv", "venv", ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build"}
 SKIP_SUFFIXES = {".pyc", ".pyo", ".pyd"}
 
 
-def _load_meta() -> tuple[str, str, str, str, dict[str, str]]:
+def _load_meta() -> tuple[str, str, str, str, dict[str, str], list[str], dict[str, list[str]]]:
     data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
     proj = data["project"]
+    extras = {
+        str(k): [str(dep) for dep in deps]
+        for k, deps in proj.get("optional-dependencies", {}).items()
+    }
     return (
         str(proj["name"]),
         str(proj["version"]),
         str(proj.get("description", "")),
         str(proj.get("requires-python", ">=3.11")),
         {str(k): str(v) for k, v in proj.get("scripts", {}).items()},
+        [str(dep) for dep in proj.get("dependencies", [])],
+        extras,
     )
 
 
@@ -37,16 +44,30 @@ def _dist_info_files(
     summary: str,
     requires_python: str,
     scripts: dict[str, str],
+    dependencies: list[str] | None = None,
+    optional_deps: dict[str, list[str]] | None = None,
 ) -> dict[str, bytes]:
     dist_info = f"{_dist_norm(name)}-{version}.dist-info"
-    metadata = (
-        "Metadata-Version: 2.1\n"
-        f"Name: {name}\n"
-        f"Version: {version}\n"
-        f"Summary: {summary}\n"
-        "License: MIT\n"
-        f"Requires-Python: {requires_python}\n"
-    )
+    meta_lines = [
+        "Metadata-Version: 2.1",
+        f"Name: {name}",
+        f"Version: {version}",
+        f"Summary: {summary}",
+        "License: MIT",
+        f"Requires-Python: {requires_python}",
+    ]
+    for dep in dependencies or []:
+        meta_lines.append(f"Requires-Dist: {dep}")
+    for extra_name, extra_deps in sorted((optional_deps or {}).items()):
+        meta_lines.append(f"Provides-Extra: {extra_name}")
+        for dep in extra_deps:
+            sep = " and " if ";" in dep else " ; "
+            if ";" in dep:
+                req_part, marker_part = [p.strip() for p in dep.split(";", 1)]
+                meta_lines.append(f'Requires-Dist: {req_part}; ({marker_part}) and extra == "{extra_name}"')
+            else:
+                meta_lines.append(f'Requires-Dist: {dep}{sep}extra == "{extra_name}"')
+    metadata = "\n".join(meta_lines) + "\n"
     wheel_txt = (
         "Wheel-Version: 1.0\n"
         "Generator: vaultgraph-core-pep517 (0.1)\n"
@@ -76,14 +97,19 @@ def get_requires_for_build_editable(config_settings: dict[str, Any] | None = Non
     return []
 
 
+def get_requires_for_build_sdist(config_settings: dict[str, Any] | None = None) -> list[str]:
+    del config_settings
+    return []
+
+
 def prepare_metadata_for_build_wheel(
     metadata_directory: str,
     config_settings: dict[str, Any] | None = None,
 ) -> str:
     del config_settings
-    name, version, summary, requires_python, scripts = _load_meta()
+    name, version, summary, requires_python, scripts, dependencies, extras = _load_meta()
     dist_info = f"{_dist_norm(name)}-{version}.dist-info"
-    meta_files = _dist_info_files(name, version, summary, requires_python, scripts)
+    meta_files = _dist_info_files(name, version, summary, requires_python, scripts, dependencies, extras)
     out_base = Path(metadata_directory)
     for rel, raw in meta_files.items():
         target = out_base / rel
@@ -129,7 +155,7 @@ def build_wheel(
     metadata_directory: str | None = None,
 ) -> str:
     del config_settings, metadata_directory
-    name, version, summary, requires_python, scripts = _load_meta()
+    name, version, summary, requires_python, scripts, dependencies, extras = _load_meta()
     norm = _dist_norm(name)
     dist_info = f"{norm}-{version}.dist-info"
     wheel_name = f"{norm}-{version}-py3-none-any.whl"
@@ -147,7 +173,7 @@ def build_wheel(
             for f in sorted(src_dir.glob("*.json")):
                 entries.append((f"vaultgraph_core/data/{subdir}/{f.name}", f.read_bytes()))
 
-    meta_files = _dist_info_files(name, version, summary, requires_python, scripts)
+    meta_files = _dist_info_files(name, version, summary, requires_python, scripts, dependencies, extras)
     for rel in sorted(meta_files):
         entries.append((rel, meta_files[rel]))
 
@@ -160,7 +186,7 @@ def build_editable(
     metadata_directory: str | None = None,
 ) -> str:
     del config_settings, metadata_directory
-    name, version, summary, requires_python, scripts = _load_meta()
+    name, version, summary, requires_python, scripts, dependencies, extras = _load_meta()
     norm = _dist_norm(name)
     dist_info = f"{norm}-{version}.dist-info"
     wheel_name = f"{norm}-{version}-py3-none-any.whl"
@@ -168,8 +194,43 @@ def build_editable(
     src_abs = str((Path.cwd() / "src").resolve())
     pth_line = f"import sys; sys.path.insert(0, {ascii(src_abs)})\n"
     entries: list[tuple[str, bytes]] = [(f"{norm}.pth", pth_line.encode("ascii"))]
-    meta_files = _dist_info_files(name, version, summary, requires_python, scripts)
+    meta_files = _dist_info_files(name, version, summary, requires_python, scripts, dependencies, extras)
     for rel in sorted(meta_files):
         entries.append((rel, meta_files[rel]))
 
     return _write_wheel_from_entries(wheel_directory, entries, dist_info, wheel_name)
+
+
+def build_sdist(
+    sdist_directory: str,
+    config_settings: dict[str, Any] | None = None,
+) -> str:
+    del config_settings
+    name, version, summary, requires_python, scripts, dependencies, extras = _load_meta()
+    norm = _dist_norm(name)
+    top_dir = f"{norm}-{version}"
+    sdist_name = f"{top_dir}.tar.gz"
+    out_dir = Path(sdist_directory)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sdist_path = out_dir / sdist_name
+
+    pkg_info_files = _dist_info_files(name, version, summary, requires_python, scripts, dependencies, extras)
+    metadata_bytes = pkg_info_files[f"{top_dir}.dist-info/METADATA"]
+
+    root = Path.cwd()
+    with tarfile.open(sdist_path, "w:gz") as tf:
+        info = tarfile.TarInfo(name=f"{top_dir}/PKG-INFO")
+        info.size = len(metadata_bytes)
+        tf.addfile(info, io.BytesIO(metadata_bytes))
+        for item in sorted(root.rglob("*")):
+            if not item.is_file():
+                continue
+            rel_parts = item.relative_to(root).parts
+            if any(part in SKIP_DIRS or part.endswith(".egg-info") for part in rel_parts[:-1]):
+                continue
+            if item.suffix.lower() in SKIP_SUFFIXES:
+                continue
+            arcname = f"{top_dir}/{item.relative_to(root).as_posix()}"
+            tf.add(item, arcname=arcname)
+
+    return sdist_name

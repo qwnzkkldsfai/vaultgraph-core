@@ -108,3 +108,82 @@ def test_mcp_stdio_roundtrip() -> None:
 
     unknown = handle_mcp_request({"jsonrpc": "2.0", "id": 9, "method": "unknown/method"}, store)
     assert unknown is not None and unknown["error"]["code"] == -32601
+
+
+def test_adversarial_regressions_license_mcp_pep517_and_equal_topk(tmp_path: Path, monkeypatch) -> None:
+    # 1. Equal-top_k evaluation never downgrades baseline below hybrid top_k
+    ev_k2 = evaluate_sample_queries(top_k=2)
+    assert ev_k2["top_k"] == 2
+    assert ev_k2["summary"]["hybrid_coverage_at_k"] > ev_k2["summary"]["baseline_coverage_at_k"]
+    assert ev_k2["summary"]["coverage_delta_pp"] > 0.0
+
+    # 2. Parent directory named 'venv' does NOT skip auditing nested project files
+    nested_root = tmp_path / "venv" / "my_dirty_project"
+    nested_root.mkdir(parents=True)
+    (nested_root / "leak.py").write_text("import fitz\n", encoding="utf-8")
+    (nested_root / ".venv").mkdir()
+    (nested_root / ".venv" / "ignored.py").write_text("import fitz\n", encoding="utf-8")
+    nested_rep = audit_directory(nested_root, check_installed=False)
+    assert nested_rep.scanned_files == 1
+    assert nested_rep.passed is False
+    assert [v.package for v in nested_rep.violations] == ["fitz"]
+
+    # 3. License-Expression, Classifier, and full GPL string formats caught cleanly
+    from vaultgraph_core import license_guard
+
+    class _FakeMeta(dict):
+        def get_all(self, key: str, failobj=None):
+            return self.get(f"__all_{key}", failobj)
+
+    class _FakeDist:
+        def __init__(self, name: str, meta_dict: dict):
+            self.metadata = _FakeMeta(meta_dict)
+            self.metadata["Name"] = name
+
+    fake_dists = [
+        _FakeDist("clean-mit", {"License": "MIT"}),
+        _FakeDist("clean-lgpl", {"License": "GNU Lesser General Public License v2.1"}),
+        _FakeDist("bad-expr", {"License-Expression": "MIT OR AGPL-3.0-only"}),
+        _FakeDist(
+            "bad-clf",
+            {"__all_Classifier": ["License :: OSI Approved :: GNU General Public License v3 (GPLv3)"]},
+        ),
+    ]
+    monkeypatch.setattr(license_guard.importlib_metadata, "distributions", lambda: fake_dists)
+    env_hits = {v.package for v in license_guard.audit_installed_packages()}
+    assert env_hits == {"bad-expr", "bad-clf"}
+
+    # 4. Malformed MCP JSON-RPC & Content-Length framing hardening
+    store = SampleGraphStore()
+    assert handle_mcp_request([], store)["error"]["code"] == -32600
+    bad_k = handle_mcp_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "tools/call",
+            "params": {"name": "vg_query", "arguments": {"query": "CWE-89", "top_k": -1}},
+        },
+        store,
+    )
+    assert bad_k is not None and bad_k["error"]["code"] == -32602
+
+    lsp_req = json.dumps({"jsonrpc": "2.0", "id": 11, "method": "tools/list"})
+    lsp_frame = f"Content-Type: application/vscode-jsonrpc; charset=utf-8\r\nContent-Length: {len(lsp_req)}\r\n\r\n{lsp_req}"
+    lsp_out = io.StringIO()
+    assert run_mcp_stdio_server(store, stdin=io.StringIO(lsp_frame), stdout=lsp_out) == 0
+    assert "Content-Length:" in lsp_out.getvalue() and "vg_license_audit" in lsp_out.getvalue()
+
+    # 5. PEP 517 build_sdist + Provides-Extra wheel metadata completeness
+    monkeypatch.syspath_prepend(str(ROOT))
+    import _pep517
+
+    monkeypatch.chdir(ROOT)
+    sdist_name = _pep517.build_sdist(str(tmp_path / "dist"))
+    assert sdist_name.endswith(".tar.gz") and (tmp_path / "dist" / sdist_name).is_file()
+    whl_name = _pep517.build_wheel(str(tmp_path / "dist"))
+    import zipfile
+
+    with zipfile.ZipFile(tmp_path / "dist" / whl_name) as zf:
+        meta_txt = zf.read("vaultgraph_core-0.1.0.dist-info/METADATA").decode("utf-8")
+        assert "Provides-Extra: local" in meta_txt
+        assert 'extra == "local"' in meta_txt

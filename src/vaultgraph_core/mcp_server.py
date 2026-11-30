@@ -52,10 +52,35 @@ MCP_TOOLS_SPEC: list[dict[str, Any]] = [
 ]
 
 
-def handle_mcp_request(request: dict[str, Any], store: SampleGraphStore) -> dict[str, Any] | None:
+MAX_MCP_CONTENT_LENGTH = 4 * 1024 * 1024  # 4 MiB
+
+
+def _jsonrpc_error(req_id: Any, code: int, message: str) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+
+def _parse_bounded_int(value: Any, *, default: int, minimum: int, maximum: int, name: str) -> int:
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"Parameter '{name}' must be an integer between {minimum} and {maximum}.")
+    if value < minimum or value > maximum:
+        raise ValueError(f"Parameter '{name}' must be between {minimum} and {maximum}; got {value}.")
+    return value
+
+
+def handle_mcp_request(request: Any, store: SampleGraphStore) -> dict[str, Any] | None:
+    if not isinstance(request, dict):
+        return _jsonrpc_error(None, -32600, "Invalid Request: JSON-RPC payload must be an object.")
     req_id = request.get("id")
-    method = str(request.get("method") or "")
-    params = request.get("params") or {}
+    method = request.get("method")
+    if not isinstance(method, str) or not method:
+        return _jsonrpc_error(req_id, -32600, "Invalid Request: missing string 'method'.")
+    params = request.get("params")
+    if params is None:
+        params = {}
+    elif not isinstance(params, dict):
+        return _jsonrpc_error(req_id, -32602, "Invalid params: 'params' must be an object.")
 
     if method == "notifications/initialized" or req_id is None:
         return None
@@ -76,14 +101,27 @@ def handle_mcp_request(request: dict[str, Any], store: SampleGraphStore) -> dict
 
     if method == "tools/call":
         name = str(params.get("name") or "")
-        args = params.get("arguments") or {}
+        args = params.get("arguments")
+        if args is None:
+            args = {}
+        elif not isinstance(args, dict):
+            return _jsonrpc_error(req_id, -32602, "Invalid params: 'arguments' must be an object.")
+
         if name == "vg_query":
-            hits = store.query(
-                str(args.get("query", "")),
-                top_k=int(args.get("top_k", 5)),
-                mode=str(args.get("mode", "hybrid")),
-            )
-            payload = [
+            q_raw = args.get("query", "")
+            if not isinstance(q_raw, str):
+                return _jsonrpc_error(req_id, -32602, "Invalid params: 'query' must be a string.")
+            try:
+                top_k = _parse_bounded_int(
+                    args.get("top_k"), default=5, minimum=1, maximum=20, name="top_k"
+                )
+            except ValueError as exc:
+                return _jsonrpc_error(req_id, -32602, str(exc))
+            mode = str(args.get("mode", "hybrid"))
+            if mode not in {"hybrid", "baseline"}:
+                return _jsonrpc_error(req_id, -32602, f"Invalid params: unsupported mode '{mode}'.")
+            hits = store.query(q_raw, top_k=top_k, mode=mode)
+            payload: Any = [
                 {
                     "section_id": h.section_id,
                     "title": h.title,
@@ -95,21 +133,35 @@ def handle_mcp_request(request: dict[str, Any], store: SampleGraphStore) -> dict
                 for h in hits
             ]
         elif name == "vg_graph_neighbors":
-            payload = store.graph_neighbors(
-                str(args.get("entity", "")),
-                limit=int(args.get("limit", 20)),
-            )
+            ent_raw = args.get("entity", "")
+            if not isinstance(ent_raw, str):
+                return _jsonrpc_error(req_id, -32602, "Invalid params: 'entity' must be a string.")
+            try:
+                limit = _parse_bounded_int(
+                    args.get("limit"), default=20, minimum=1, maximum=50, name="limit"
+                )
+            except ValueError as exc:
+                return _jsonrpc_error(req_id, -32602, str(exc))
+            payload = store.graph_neighbors(ent_raw, limit=limit)
         elif name == "vg_license_audit":
-            target = Path(str(args.get("target") or Path(__file__).resolve().parents[2]))
-            if not target.exists():
-                target = Path(__file__).resolve().parent
+            raw_target = args.get("target")
+            if raw_target is not None:
+                if not isinstance(raw_target, str) or not raw_target.strip():
+                    return _jsonrpc_error(req_id, -32602, "Invalid params: 'target' must be a non-empty path.")
+                target = Path(raw_target.strip())
+                if not target.exists():
+                    return _jsonrpc_error(req_id, -32602, f"Invalid params: target path not found: {raw_target}")
+            else:
+                repo_cand = Path(__file__).resolve().parents[2]
+                if (repo_cand / "pyproject.toml").is_file():
+                    target = repo_cand
+                elif (Path.cwd() / "pyproject.toml").is_file():
+                    target = Path.cwd()
+                else:
+                    target = Path(__file__).resolve().parent
             payload = audit_directory(target, check_installed=False).to_dict()
         else:
-            return {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "error": {"code": -32601, "message": f"Unknown tool: {name}"},
-            }
+            return _jsonrpc_error(req_id, -32601, f"Unknown tool: {name}")
 
         return {
             "jsonrpc": "2.0",
@@ -117,11 +169,30 @@ def handle_mcp_request(request: dict[str, Any], store: SampleGraphStore) -> dict
             "result": {"content": [{"type": "text", "text": json.dumps(payload, indent=2, ensure_ascii=False)}]},
         }
 
-    return {
-        "jsonrpc": "2.0",
-        "id": req_id,
-        "error": {"code": -32601, "message": f"Method not found: {method}"},
-    }
+    return _jsonrpc_error(req_id, -32601, f"Method not found: {method}")
+
+
+def _write_framed_message(stdout: TextIO, msg: dict[str, Any], use_lsp: bool) -> None:
+    body = json.dumps(msg, ensure_ascii=False)
+    if use_lsp:
+        body_bytes = body.encode("utf-8")
+        stdout.write(f"Content-Length: {len(body_bytes)}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n{body}")
+    else:
+        stdout.write(body + "\n")
+    stdout.flush()
+
+
+def _read_exact_chars_or_eof(stdin: TextIO, length: int) -> str:
+    # Read character-counted or UTF-8 frame cleanly from TextIO
+    buf: list[str] = []
+    byte_count = 0
+    while byte_count < length:
+        ch = stdin.read(1)
+        if not ch:
+            break
+        buf.append(ch)
+        byte_count += len(ch.encode("utf-8"))
+    return "".join(buf)
 
 
 def run_mcp_stdio_server(
@@ -131,19 +202,56 @@ def run_mcp_stdio_server(
     stdout: TextIO = sys.stdout,
 ) -> int:
     store.load()
-    for line in stdin:
-        raw = line.strip()
-        if not raw:
+    while True:
+        first_line = stdin.readline()
+        if not first_line:
+            break
+        stripped = first_line.strip()
+        if not stripped:
             continue
+
+        use_lsp = False
+        raw_payload = stripped
+        if ":" in stripped and not stripped.startswith(("{", "[")):
+            headers: dict[str, str] = {}
+            cur: str | None = stripped
+            while cur:
+                if ":" in cur:
+                    k, v = cur.split(":", 1)
+                    headers[k.strip().lower()] = v.strip()
+                nxt = stdin.readline()
+                if not nxt:
+                    cur = None
+                    break
+                cur = nxt.strip()
+                if not cur:
+                    break
+            if "content-length" in headers:
+                use_lsp = True
+                try:
+                    content_length = int(headers["content-length"])
+                except ValueError:
+                    _write_framed_message(stdout, _jsonrpc_error(None, -32600, "Invalid Content-Length header."), True)
+                    continue
+                if content_length <= 0 or content_length > MAX_MCP_CONTENT_LENGTH:
+                    _write_framed_message(
+                        stdout,
+                        _jsonrpc_error(None, -32600, f"Content-Length out of bounds (1..{MAX_MCP_CONTENT_LENGTH})."),
+                        True,
+                    )
+                    continue
+                raw_payload = _read_exact_chars_or_eof(stdin, content_length)
+            else:
+                _write_framed_message(stdout, _jsonrpc_error(None, -32700, "Parse error: missing Content-Length or JSON object."), False)
+                continue
+
         try:
-            req = json.loads(raw)
+            req = json.loads(raw_payload)
         except json.JSONDecodeError as exc:
-            err = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(exc)}}
-            stdout.write(json.dumps(err) + "\n")
-            stdout.flush()
+            _write_framed_message(stdout, _jsonrpc_error(None, -32700, str(exc)), use_lsp)
             continue
+
         resp = handle_mcp_request(req, store)
         if resp is not None:
-            stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
-            stdout.flush()
+            _write_framed_message(stdout, resp, use_lsp)
     return 0

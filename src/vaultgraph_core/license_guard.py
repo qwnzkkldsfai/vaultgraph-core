@@ -133,6 +133,65 @@ def scan_dependency_specs(
     return violations
 
 
+_QUARANTINE_LICENSE_RE = re.compile(
+    r"(?:GNU\s+(?:GENERAL\s+PUBLIC|AFFERO)|(?<![A-Z])(?:AGPL|GPL|SSPL|CPML|CC-BY-NC)(?:[-_\s]?\d|\b))",
+    re.IGNORECASE,
+)
+
+
+def audit_installed_packages(
+    forbidden: dict[str, str] | None = None,
+    prefixes: tuple[str, ...] | None = None,
+) -> list[LicenseViolation]:
+    if forbidden is None or prefixes is None:
+        forbidden_map, pref_tuple, _ = _build_forbidden_lookup()
+    else:
+        forbidden_map, pref_tuple = forbidden, prefixes
+    violations: list[LicenseViolation] = []
+    for dist in importlib_metadata.distributions():
+        name = str(dist.metadata.get("Name") or "")
+        norm = _normalize_pkg(name)
+        if norm in forbidden_map:
+            violations.append(
+                LicenseViolation(
+                    source="installed_env",
+                    package=name,
+                    reason=forbidden_map[norm],
+                    kind="installed_package",
+                )
+            )
+            continue
+
+        lic_candidates: list[str] = []
+        for field_name in ("License", "License-Expression"):
+            val = str(dist.metadata.get(field_name) or "").strip()
+            if val:
+                lic_candidates.append(val)
+        get_all = getattr(dist.metadata, "get_all", None)
+        if callable(get_all):
+            for clf in get_all("Classifier") or []:
+                clf_str = str(clf).strip()
+                if "License ::" in clf_str:
+                    lic_candidates.append(clf_str)
+
+        matched_lic: str | None = None
+        for cand in lic_candidates:
+            upper = cand.upper()
+            if _QUARANTINE_LICENSE_RE.search(cand) or any(upper.startswith(p) for p in pref_tuple):
+                matched_lic = cand
+                break
+        if matched_lic:
+            violations.append(
+                LicenseViolation(
+                    source="installed_env",
+                    package=name,
+                    reason=f"Quarantined license metadata: {matched_lic}",
+                    kind="installed_license",
+                )
+            )
+    return violations
+
+
 def audit_directory(
     root: Path,
     *,
@@ -144,9 +203,12 @@ def audit_directory(
 
     skip_dirs = {"__pycache__", ".git", ".venv", "venv", ".pytest_cache", ".ruff_cache", "build", "dist"}
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or any(part in skip_dirs for part in path.parts):
+        if not path.is_file():
             continue
-        rel = path.relative_to(root).as_posix()
+        rel_obj = path.relative_to(root)
+        if any(part in skip_dirs for part in rel_obj.parts[:-1]):
+            continue
+        rel = rel_obj.as_posix()
         if path.suffix == ".py":
             scanned += 1
             violations.extend(scan_python_ast_imports(path, forbidden))
@@ -164,32 +226,7 @@ def audit_directory(
             violations.extend(scan_dependency_specs(all_deps, source_name=rel, forbidden=forbidden))
 
     if check_installed:
-        for dist in importlib_metadata.distributions():
-            name = str(dist.metadata.get("Name") or "")
-            lic = str(dist.metadata.get("License") or "").strip()
-            norm = _normalize_pkg(name)
-            if norm in forbidden:
-                violations.append(
-                    LicenseViolation(
-                        source="installed_env",
-                        package=name,
-                        reason=forbidden[norm],
-                        kind="installed_package",
-                    )
-                )
-            elif lic:
-                upper_lic = lic.upper()
-                for pref in prefixes:
-                    if upper_lic.startswith(pref):
-                        violations.append(
-                            LicenseViolation(
-                                source="installed_env",
-                                package=name,
-                                reason=f"Quarantined license metadata: {lic}",
-                                kind="installed_license",
-                            )
-                        )
-                        break
+        violations.extend(audit_installed_packages(forbidden=forbidden, prefixes=prefixes))
 
     return LicenseAuditReport(
         passed=len(violations) == 0,

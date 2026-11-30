@@ -11,7 +11,7 @@ from typing import Any
 
 from vaultgraph_core import __version__
 from vaultgraph_core.eval_harness import evaluate_sample_queries
-from vaultgraph_core.license_guard import audit_directory
+from vaultgraph_core.license_guard import audit_directory, audit_installed_packages
 from vaultgraph_core.mcp_server import MCP_PROTOCOL_VERSION, MCP_TOOLS_SPEC, run_mcp_stdio_server
 from vaultgraph_core.sample_store import SampleGraphStore
 
@@ -58,8 +58,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     if not (pkg_root / "pyproject.toml").is_file():
         pkg_root = Path(__file__).resolve().parent
     project_lic = audit_directory(pkg_root, check_installed=False)
-    env_lic = audit_directory(pkg_root, check_installed=True)
-    env_warnings = [v.package for v in env_lic.violations if v.source == "installed_env"]
+    env_warnings = [v.package for v in audit_installed_packages()]
 
     passed = project_lic.passed and (not args.strict_env or len(env_warnings) == 0)
     payload: dict[str, Any] = {

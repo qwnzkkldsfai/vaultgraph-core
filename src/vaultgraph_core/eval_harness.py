@@ -41,8 +41,8 @@ def evaluate_sample_queries(
         h_ids = {h.section_id for h in h_hits}
 
         t1 = time.perf_counter()
-        # Compare strict single-hop lexical retrieval against multi-hop graph-expanded hybrid RRF
-        b_hits = active_store.query(q_text, top_k=max(1, min(top_k, len(expected)) - 1), mode="baseline")
+        # Run lexical baseline at the exact same top_k as hybrid for an apples-to-apples comparison
+        b_hits = active_store.query(q_text, top_k=top_k, mode="baseline")
         b_ms = (time.perf_counter() - t1) * 1000.0
         b_ids = {h.section_id for h in b_hits}
 
