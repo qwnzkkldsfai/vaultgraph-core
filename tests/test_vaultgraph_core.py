@@ -190,17 +190,21 @@ def test_adversarial_regressions_license_mcp_pep517_and_equal_topk(tmp_path: Pat
 
 
 def test_mcp_registry_and_discovery_manifests() -> None:
+    from vaultgraph_core import __version__
+
     glama = json.loads((ROOT / "glama.json").read_text(encoding="utf-8"))
     assert "qwnzkkldsfai" in glama["maintainers"]
 
     server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     assert server["name"] == "io.github.qwnzkkldsfai/vaultgraph-core"
     assert 1 <= len(server["description"]) <= 100
-    assert server["version"] == "0.1.0"
+    assert server["version"] == __version__
     assert server["repository"]["source"] == "github"
 
     smithery_txt = (ROOT / "smithery.yaml").read_text(encoding="utf-8")
     assert "type: stdio" in smithery_txt and "mcp-stdio" in smithery_txt
     dockerfile_txt = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert 'ENTRYPOINT ["vaultgraph", "mcp-stdio"]' in dockerfile_txt
+    for required_copy in ("pyproject.toml", "_pep517.py", "LICENSE", "README.md", "README.zh-CN.md", "config", "eval", "src"):
+        assert (ROOT / required_copy).exists(), f"Missing Dockerfile COPY target: {required_copy}"
 

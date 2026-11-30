@@ -20,18 +20,24 @@
 
 ```bash
 git clone https://github.com/qwnzkkldsfai/vaultgraph-core.git && cd vaultgraph-core
-python -m venv .venv
 # Linux / macOS:
+python3 -m venv .venv
 .venv/bin/python -m pip install -e .
 .venv/bin/vaultgraph doctor
 .venv/bin/vaultgraph license-audit
 .venv/bin/vaultgraph eval --golden --corpus sample
-.venv/bin/vaultgraph mcp-stdio
+.venv/bin/vaultgraph mcp-stdio   # 监听 JSON-RPC 2.0 stdin，按 Ctrl-C 退出
 
 # Windows PowerShell:
+# python -m venv .venv
 # .venv\Scripts\python.exe -m pip install -e .
 # .venv\Scripts\vaultgraph.exe doctor
+# .venv\Scripts\vaultgraph.exe license-audit
 # .venv\Scripts\vaultgraph.exe eval --golden --corpus sample
 ```
 
-如需生产级 7 大合规标准全量摄入管线（`docling + LightRAG + 嵌入式 Qdrant + Ollama` 24GB 显存顺序调度与离线安装包）或已预编译 7 框架知识图谱 `.tar.zst` 快照（`91.11% Precision@5`，冷启动 `2.33s`），请访问公开实时看板：<https://qwnzkkldsfai.github.io/operation-self-sustain/>。
+如需生产级 7 大合规标准全量摄入管线或已预编译 7 框架知识图谱 `.tar.zst` 快照（`91.11% Precision@5`，冷启动 `2.33s`），可直接通过以下官方通道获取：
+
+- **$79 VaultGraph Clean-Room Appliance（完整零 AGPL 本地工作站）**：[Ko-fi 美元秒到账](https://ko-fi.com/s/a5413ebffe) · [Gumroad](https://citizenjie.gumroad.com/l/vaultgraph-appliance-v1)
+- **$149 VaultGraph Pro + 预编译七大合规大脑快照**：[Ko-fi 美元秒到账](https://ko-fi.com/s/7fc5c03303) · [Gumroad](https://citizenjie.gumroad.com/l/vaultgraph-pro-brain-v1)
+- **公开实时求生看板（全系 6 档）**：<https://qwnzkkldsfai.github.io/operation-self-sustain/> · **Ko-fi 商店总页**：<https://ko-fi.com/operation_self_sustain/shop>
