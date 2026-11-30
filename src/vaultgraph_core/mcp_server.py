@@ -56,8 +56,8 @@ MCP_TOOLS_SPEC: list[dict[str, Any]] = [
     {
         "name": "vg_graph_neighbors",
         "description": (
-            "Inspect 1-hop cross-framework entity relationships (such as CWE-89, EU-AI-ACT:Art-10, "
-            "or OWASP-LLM:LLM04) in the loaded local sample knowledge graph without modifying files."
+            "Inspect 1-hop cross-framework entity relationships (such as CWE-89, SAMPLE-LLM:LLM04, "
+            "or SAMPLE-AIACT:Art-14) in the loaded local sample knowledge graph without modifying files."
         ),
         "inputSchema": {
             "type": "object",
@@ -169,7 +169,12 @@ def handle_mcp_request(request: Any, store: SampleGraphStore) -> dict[str, Any] 
             return _jsonrpc_error(req_id, -32602, "Invalid params: 'arguments' must be an object.")
 
         if name == "vg_query":
-            q_raw = args.get("query", "")
+            unknown_keys = sorted(set(args) - {"query", "top_k", "mode"})
+            if unknown_keys:
+                return _jsonrpc_error(req_id, -32602, f"Invalid params: unexpected argument(s) {', '.join(unknown_keys)}.")
+            if "query" not in args:
+                return _jsonrpc_error(req_id, -32602, "Invalid params: missing required parameter 'query'.")
+            q_raw = args["query"]
             if not isinstance(q_raw, str):
                 return _jsonrpc_error(req_id, -32602, "Invalid params: 'query' must be a string.")
             try:
@@ -194,7 +199,12 @@ def handle_mcp_request(request: Any, store: SampleGraphStore) -> dict[str, Any] 
                 for h in hits
             ]
         elif name == "vg_graph_neighbors":
-            ent_raw = args.get("entity", "")
+            unknown_keys = sorted(set(args) - {"entity", "limit"})
+            if unknown_keys:
+                return _jsonrpc_error(req_id, -32602, f"Invalid params: unexpected argument(s) {', '.join(unknown_keys)}.")
+            if "entity" not in args:
+                return _jsonrpc_error(req_id, -32602, "Invalid params: missing required parameter 'entity'.")
+            ent_raw = args["entity"]
             if not isinstance(ent_raw, str):
                 return _jsonrpc_error(req_id, -32602, "Invalid params: 'entity' must be a string.")
             try:
@@ -205,21 +215,25 @@ def handle_mcp_request(request: Any, store: SampleGraphStore) -> dict[str, Any] 
                 return _jsonrpc_error(req_id, -32602, str(exc))
             payload = store.graph_neighbors(ent_raw, limit=limit)
         elif name == "vg_license_audit":
+            unknown_keys = sorted(set(args) - {"target"})
+            if unknown_keys:
+                return _jsonrpc_error(req_id, -32602, f"Invalid params: unexpected argument(s) {', '.join(unknown_keys)}.")
             raw_target = args.get("target")
             if raw_target is not None:
                 if not isinstance(raw_target, str) or not raw_target.strip():
                     return _jsonrpc_error(req_id, -32602, "Invalid params: 'target' must be a non-empty path.")
                 target = Path(raw_target.strip())
-                if not target.exists():
-                    return _jsonrpc_error(req_id, -32602, f"Invalid params: target path not found: {raw_target}")
+                if not target.is_dir():
+                    return _jsonrpc_error(req_id, -32602, f"Invalid params: target directory not found: {raw_target}")
             else:
+                cwd = Path.cwd()
                 repo_cand = Path(__file__).resolve().parents[2]
-                if (repo_cand / "pyproject.toml").is_file():
+                if (cwd / "pyproject.toml").is_file() or (cwd / "requirements.txt").is_file():
+                    target = cwd
+                elif (repo_cand / "pyproject.toml").is_file():
                     target = repo_cand
-                elif (Path.cwd() / "pyproject.toml").is_file():
-                    target = Path.cwd()
                 else:
-                    target = Path(__file__).resolve().parent
+                    target = cwd
             payload = audit_directory(target, check_installed=False).to_dict()
         else:
             return _jsonrpc_error(req_id, -32601, f"Unknown tool: {name}")

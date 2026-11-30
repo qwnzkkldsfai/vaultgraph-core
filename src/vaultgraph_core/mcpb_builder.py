@@ -54,6 +54,13 @@ def build_mcpb(
                 "command": "python3",
                 "args": ["${__dirname}/server/main.py"],
                 "env": {"PYTHONUNBUFFERED": "1"},
+                "platform_overrides": {
+                    "win32": {
+                        "command": "python",
+                        "args": ["${__dirname}/server/main.py"],
+                        "env": {"PYTHONUNBUFFERED": "1"},
+                    }
+                },
             },
         },
         "tools": [
@@ -80,9 +87,12 @@ def build_mcpb(
     )
 
     fixed_dt = (2026, 11, 30, 0, 0, 0)
+    skip_names = {".DS_Store", "Thumbs.db"}
+    skip_suffixes = {".pyc", ".pyo", ".pyd", ".tmp", ".orig"}
     with zipfile.ZipFile(mcpb_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         def _add_bytes(arcname: str, data: bytes) -> None:
             zi = zipfile.ZipInfo(arcname, date_time=fixed_dt)
+            zi.create_system = 3
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
             zf.writestr(zi, data)
@@ -96,7 +106,12 @@ def build_mcpb(
         for folder in ("src", "config", "eval"):
             base = repo_root / folder
             for item in sorted(base.rglob("*")):
-                if not item.is_file() or "__pycache__" in item.parts or item.suffix in {".pyc", ".pyo"}:
+                if (
+                    not item.is_file()
+                    or "__pycache__" in item.parts
+                    or item.name in skip_names
+                    or item.suffix in skip_suffixes
+                ):
                     continue
                 rel = item.relative_to(repo_root).as_posix()
                 _add_bytes(rel, _normalized_zip_bytes(item))

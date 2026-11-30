@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -209,11 +210,48 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path) -> None:
     assert "mcp" in server["packages"][0]["identifier"].lower()
 
     for tool in MCP_TOOLS_SPEC:
-        assert "annotations" in tool and tool["annotations"]["readOnlyHint"] is True
+        ann = tool.get("annotations", {})
+        assert ann.get("readOnlyHint") is True
+        assert ann.get("destructiveHint") is False
+        assert ann.get("idempotentHint") is True
+        assert ann.get("openWorldHint") is False
         schema = tool["inputSchema"]
         assert schema.get("additionalProperties") is False
         for prop_schema in schema.get("properties", {}).values():
             assert str(prop_schema.get("description") or "").strip()
+
+    # Enforce required fields, additionalProperties=False, and is_dir() at runtime
+    store = SampleGraphStore()
+    bad_extra = handle_mcp_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 91,
+            "method": "tools/call",
+            "params": {"name": "vg_query", "arguments": {"query": "CWE-89", "unknown_arg": 1}},
+        },
+        store,
+    )
+    assert bad_extra is not None and bad_extra["error"]["code"] == -32602
+    missing_req = handle_mcp_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 92,
+            "method": "tools/call",
+            "params": {"name": "vg_graph_neighbors", "arguments": {}},
+        },
+        store,
+    )
+    assert missing_req is not None and missing_req["error"]["code"] == -32602
+    file_target = handle_mcp_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 93,
+            "method": "tools/call",
+            "params": {"name": "vg_license_audit", "arguments": {"target": str(ROOT / "README.md")}},
+        },
+        store,
+    )
+    assert file_target is not None and file_target["error"]["code"] == -32602
 
     smithery_txt = (ROOT / "smithery.yaml").read_text(encoding="utf-8")
     assert "type: stdio" in smithery_txt and "mcp-stdio" in smithery_txt
@@ -230,9 +268,35 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path) -> None:
     built = build_mcpb(repo_root=ROOT, output_dir=tmp_path / "mcpb_out")
     mcpb_file = Path(built["mcpb_path"])
     assert mcpb_file.is_file()
+    assert built["sha256"] == server["packages"][0]["fileSha256"]
+    assert built["identifier"] == server["packages"][0]["identifier"]
+    unpack_dir = tmp_path / "mcpb_unpacked"
     with zipfile.ZipFile(mcpb_file) as zf:
+        names = zf.namelist()
+        assert not any("__pycache__" in n or n.endswith((".pyc", ".pyo", ".DS_Store")) for n in names)
         m = json.loads(zf.read("manifest.json").decode("utf-8"))
         assert m["version"] == __version__
-        assert "server/main.py" in zf.namelist()
+        assert m["server"]["mcp_config"]["platform_overrides"]["win32"]["command"] == "python"
+        assert "server/main.py" in names
+        zf.extractall(unpack_dir)
+
+    proc_in = "\n".join(
+        [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize"}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "vg_query", "arguments": {"query": "CWE-89", "top_k": 1}}}),
+        ]
+    ) + "\n"
+    proc = subprocess.run(
+        [sys.executable, str(unpack_dir / "server" / "main.py")],
+        input=proc_in,
+        text=True,
+        capture_output=True,
+        timeout=15,
+        check=True,
+    )
+    lines = [json.loads(line) for line in proc.stdout.strip().splitlines()]
+    assert len(lines) == 2 and lines[0]["result"]["serverInfo"]["version"] == __version__
+    assert json.loads(lines[1]["result"]["content"][0]["text"])[0]["section_id"]
+
 
 

@@ -15,7 +15,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/qwnzkkldsfai/vaultgraph-core/releases/download/v0.1.1/vaultgraph-core-mcp-0.1.1.mcpb",
       "version": "0.1.1",
-      "fileSha256": "e06b71e52f6c63500cf01976b5ca15d1501124c09b7bc800054856636bfb17eb",
+      "fileSha256": "008aa8bd3bb7ed718679b46aed8b28b8df0a76c5b1e017352c06c9ed98f106b7",
       "transport": {
         "type": "stdio"
       }
