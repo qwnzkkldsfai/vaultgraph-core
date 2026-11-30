@@ -1,8 +1,12 @@
 # VaultGraph Core（MIT 开源核心版）
 
+[![CI](https://github.com/qwnzkkldsfai/vaultgraph-core/actions/workflows/ci.yml/badge.svg)](https://github.com/qwnzkkldsfai/vaultgraph-core/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
+[![vaultgraph-core MCP server](https://glama.ai/mcp/servers/@qwnzkkldsfai/vaultgraph-core/badges/score.svg)](https://glama.ai/mcp/servers/@qwnzkkldsfai/vaultgraph-core)
+
 > **无 AGPL 污染依赖审计器 + 1-Hop 知识图谱样本评测框架 + 零第三方依赖 `stdio` MCP 服务**
 
-英文文档请见 [README.md](./README.md)。
+英文文档请见 [README.md](./README.md) · Glama MCP 收录页：[vaultgraph-core on Glama](https://glama.ai/mcp/servers/@qwnzkkldsfai/vaultgraph-core) · Official MCP Registry：`io.github.qwnzkkldsfai/vaultgraph-core`
 
 ---
 
@@ -14,9 +18,25 @@
 
 1. **`vaultgraph license-audit`**：静态扫描 Python AST 与依赖清单，拦截 AGPL/GPL/SSPL/CC-BY-NC 传染包。
 2. **`vaultgraph eval --golden --corpus sample`**：在本地零费用、同 `top_k=2` 口径下对比纯关键词基线（`0.50`）与 1-Hop 图谱扩展 RRF（`1.00`，`+50.0 pp`）的跨条款多跳召回增益（`< 1s`）。
-3. **`vaultgraph mcp-stdio`**：纯 Python 标准库实现的 JSON-RPC 2.0 `stdio` MCP 服务端（`vg_query`、`vg_graph_neighbors`、`vg_license_audit`），开箱接入 Cursor / Claude Code / Codex / Antigravity。
+3. **`vaultgraph mcp-stdio`**：纯 Python 标准库实现的 JSON-RPC 2.0 `stdio` MCP 服务端（`vg_query`、`vg_graph_neighbors`、`vg_license_audit`，带只读/幂等/零外网 `annotations`），开箱接入 Cursor / Claude Code / Codex / Antigravity。
 
 ## 60 秒快速验证
+
+### 方式一：`uvx` 零配置一键运行（推荐）
+
+```bash
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph doctor
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph license-audit
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph eval --golden --corpus sample
+```
+
+Claude Code 一键接入：
+
+```bash
+claude mcp add vaultgraph-core -- uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph mcp-stdio
+```
+
+### 方式二：本地克隆 / 离线 `.venv`
 
 ```bash
 git clone https://github.com/qwnzkkldsfai/vaultgraph-core.git && cd vaultgraph-core

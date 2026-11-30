@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -12,10 +13,16 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from vaultgraph_core import __version__  # noqa: E402
 from vaultgraph_core.cli import main  # noqa: E402
 from vaultgraph_core.eval_harness import evaluate_sample_queries  # noqa: E402
 from vaultgraph_core.license_guard import audit_directory  # noqa: E402
-from vaultgraph_core.mcp_server import handle_mcp_request, run_mcp_stdio_server  # noqa: E402
+from vaultgraph_core.mcp_server import (  # noqa: E402
+    MCP_TOOLS_SPEC,
+    handle_mcp_request,
+    run_mcp_stdio_server,
+)
+from vaultgraph_core.mcpb_builder import build_mcpb  # noqa: E402
 from vaultgraph_core.sample_store import SampleGraphStore  # noqa: E402
 
 
@@ -181,17 +188,14 @@ def test_adversarial_regressions_license_mcp_pep517_and_equal_topk(tmp_path: Pat
     sdist_name = _pep517.build_sdist(str(tmp_path / "dist"))
     assert sdist_name.endswith(".tar.gz") and (tmp_path / "dist" / sdist_name).is_file()
     whl_name = _pep517.build_wheel(str(tmp_path / "dist"))
-    import zipfile
 
     with zipfile.ZipFile(tmp_path / "dist" / whl_name) as zf:
-        meta_txt = zf.read("vaultgraph_core-0.1.0.dist-info/METADATA").decode("utf-8")
+        meta_txt = zf.read(f"vaultgraph_core-{__version__}.dist-info/METADATA").decode("utf-8")
         assert "Provides-Extra: local" in meta_txt
         assert 'extra == "local"' in meta_txt
 
 
-def test_mcp_registry_and_discovery_manifests() -> None:
-    from vaultgraph_core import __version__
-
+def test_mcp_registry_and_discovery_manifests(tmp_path: Path) -> None:
     glama = json.loads((ROOT / "glama.json").read_text(encoding="utf-8"))
     assert "qwnzkkldsfai" in glama["maintainers"]
 
@@ -200,11 +204,35 @@ def test_mcp_registry_and_discovery_manifests() -> None:
     assert 1 <= len(server["description"]) <= 100
     assert server["version"] == __version__
     assert server["repository"]["source"] == "github"
+    assert server["packages"][0]["registryType"] == "mcpb"
+    assert server["packages"][0]["version"] == __version__
+    assert "mcp" in server["packages"][0]["identifier"].lower()
+
+    for tool in MCP_TOOLS_SPEC:
+        assert "annotations" in tool and tool["annotations"]["readOnlyHint"] is True
+        schema = tool["inputSchema"]
+        assert schema.get("additionalProperties") is False
+        for prop_schema in schema.get("properties", {}).values():
+            assert str(prop_schema.get("description") or "").strip()
 
     smithery_txt = (ROOT / "smithery.yaml").read_text(encoding="utf-8")
     assert "type: stdio" in smithery_txt and "mcp-stdio" in smithery_txt
     dockerfile_txt = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert 'ENTRYPOINT ["vaultgraph", "mcp-stdio"]' in dockerfile_txt
+    assert 'LABEL io.modelcontextprotocol.server.name="io.github.qwnzkkldsfai/vaultgraph-core"' in dockerfile_txt
     for required_copy in ("pyproject.toml", "_pep517.py", "LICENSE", "README.md", "README.zh-CN.md", "config", "eval", "src"):
         assert (ROOT / required_copy).exists(), f"Missing Dockerfile COPY target: {required_copy}"
+
+    readme_txt = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "https://glama.ai/mcp/servers/@qwnzkkldsfai/vaultgraph-core" in readme_txt
+    assert "uvx --from" in readme_txt
+
+    built = build_mcpb(repo_root=ROOT, output_dir=tmp_path / "mcpb_out")
+    mcpb_file = Path(built["mcpb_path"])
+    assert mcpb_file.is_file()
+    with zipfile.ZipFile(mcpb_file) as zf:
+        m = json.loads(zf.read("manifest.json").decode("utf-8"))
+        assert m["version"] == __version__
+        assert "server/main.py" in zf.namelist()
+
 

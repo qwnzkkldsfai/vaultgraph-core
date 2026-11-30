@@ -16,37 +16,98 @@ MCP_PROTOCOL_VERSION = "2024-11-05"
 MCP_TOOLS_SPEC: list[dict[str, Any]] = [
     {
         "name": "vg_query",
-        "description": "Query the local VaultGraph Core sample Knowledge Graph + RRF retriever.",
+        "description": (
+            "Search the local air-gapped VaultGraph Core sample compliance Knowledge Graph using either "
+            "hybrid 1-hop graph expansion + Reciprocal Rank Fusion (mode='hybrid') or keyword-only "
+            "retrieval (mode='baseline'). Read-only, deterministic, and uses zero external API calls."
+        ),
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
-                "query": {"type": "string"},
-                "top_k": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20},
-                "mode": {"type": "string", "enum": ["hybrid", "baseline"], "default": "hybrid"},
+                "query": {
+                    "type": "string",
+                    "description": "Natural-language compliance question or control/weakness ID (e.g. 'NIST SI-10 SQL injection CWE-89').",
+                },
+                "top_k": {
+                    "type": "integer",
+                    "description": "Maximum number of ranked control sections to return (1 to 20).",
+                    "default": 5,
+                    "minimum": 1,
+                    "maximum": 20,
+                },
+                "mode": {
+                    "type": "string",
+                    "description": "Retrieval strategy: 'hybrid' enables 1-hop knowledge-graph entity expansion + RRF; 'baseline' runs pure keyword scoring.",
+                    "enum": ["hybrid", "baseline"],
+                    "default": "hybrid",
+                },
             },
             "required": ["query"],
+        },
+        "annotations": {
+            "title": "Query Sample GraphRAG Retriever",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
         },
     },
     {
         "name": "vg_graph_neighbors",
-        "description": "Inspect 1-hop cross-control graph neighbors in the loaded sample corpus.",
+        "description": (
+            "Inspect 1-hop cross-framework entity relationships (such as CWE-89, EU-AI-ACT:Art-10, "
+            "or OWASP-LLM:LLM04) in the loaded local sample knowledge graph without modifying files."
+        ),
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
-                "entity": {"type": "string"},
-                "limit": {"type": "integer", "default": 20, "minimum": 1, "maximum": 50},
+                "entity": {
+                    "type": "string",
+                    "description": "Entity identifier or canonical control code whose 1-hop graph neighbors should be returned.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of adjacent neighbor entities/sections to return (1 to 50).",
+                    "default": 20,
+                    "minimum": 1,
+                    "maximum": 50,
+                },
             },
             "required": ["entity"],
+        },
+        "annotations": {
+            "title": "Inspect 1-Hop Control Graph Neighbors",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
         },
     },
     {
         "name": "vg_license_audit",
-        "description": "Scan a project directory for AGPL / GPL / CC-BY-NC-SA dependency contamination.",
+        "description": (
+            "Statically audit a local project directory (Python AST imports, pyproject.toml, and "
+            "requirements.txt) for copyleft or non-commercial dependency traps including AGPL-3.0, "
+            "GPL, SSPL, and CC-BY-NC-SA-4.0. Performs read-only filesystem inspection only."
+        ),
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
-                "target": {"type": "string"},
+                "target": {
+                    "type": "string",
+                    "description": "Optional local directory path to scan. Defaults to the current project or workspace root when omitted.",
+                },
             },
+        },
+        "annotations": {
+            "title": "Run Clean-Room License Quarantine Audit",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
         },
     },
 ]
