@@ -13,7 +13,7 @@ Most open-source local PDF/RAG stacks hide **AGPL-3.0** (`PyMuPDF` / `pymupdf4ll
 **VaultGraph Core** isolates the clean-room foundations under the **MIT License**:
 
 1. **Deterministic AST & Dependency Quarantine Scanner (`vaultgraph license-audit`)**: Flags `AGPL-3.0`, `GPL`, `SSPL`, `CC-BY-NC-SA-4.0`, and custom commercial clauses across Python imports, manifests, and active environments.
-2. **Sample Graph+RRF Evaluation Harness (`vaultgraph eval --golden --corpus sample`)**: Reproducibly measures single-hop keyword baseline vs 1-hop knowledge-graph reciprocal rank fusion (`RRF`) across multi-hop security/compliance cross-references in `< 1s` (`$0.00` API spend).
+2. **Sample Graph+RRF Evaluation Harness (`vaultgraph eval --golden --corpus sample`)**: Reproducibly measures single-hop keyword baseline vs 1-hop knowledge-graph reciprocal rank fusion (`RRF`) at equal `top_k=2` across multi-hop security/compliance cross-references in `< 1s` (`$0.00` API spend).
 3. **Zero-Dependency JSON-RPC 2.0 `stdio` MCP Server (`vaultgraph mcp-stdio`)**: Connects directly to Cursor, Claude Code, Codex, and Antigravity (`vg_query`, `vg_graph_neighbors`, `vg_license_audit`).
 
 ---
@@ -25,14 +25,31 @@ git clone https://github.com/qwnzkkldsfai/vaultgraph-core.git && cd vaultgraph-c
 python -m venv .venv
 # Linux / macOS:
 .venv/bin/python -m pip install -e .
+.venv/bin/vaultgraph doctor
+.venv/bin/vaultgraph license-audit
+.venv/bin/vaultgraph eval --golden --corpus sample
+.venv/bin/vaultgraph mcp-stdio
+
 # Windows PowerShell:
 # .venv\Scripts\python.exe -m pip install -e .
-
-vaultgraph doctor                           # checks Python, optional Qdrant/Ollama, and clean-room license status
-vaultgraph license-audit                    # AST + dependency scan ensuring zero AGPL / CC-BY-NC contamination
-vaultgraph eval --golden --corpus sample    # runs Hybrid Graph+RRF vs Baseline benchmark ($0 API spend)
-vaultgraph mcp-stdio                        # starts JSON-RPC 2.0 stdio MCP server for Cursor / Claude Code
+# .venv\Scripts\vaultgraph.exe doctor
+# .venv\Scripts\vaultgraph.exe eval --golden --corpus sample
 ```
+
+Or install directly via pip from GitHub (or via Docker using the included MIT `Dockerfile`):
+
+```bash
+pip install "git+https://github.com/qwnzkkldsfai/vaultgraph-core.git"
+vaultgraph self-check
+```
+
+### Measured Sample Benchmark (`eval --golden --corpus sample` · Equal `top_k=2`)
+
+| Metric | VaultGraph Hybrid (Graph + RRF) | Keyword Baseline | Delta |
+| --- | --- | --- | --- |
+| **Coverage@2 (`6` multi-hop queries)** | **`1.0000` (`100.0%`)** | `0.5000` (`50.0%`) | **`+50.00 pp`** |
+| **Mean Latency** | `0.034 ms` | `0.017 ms` | `< 1 ms` local |
+| **External API Spend** | `$0.00` | `$0.00` | `100%` offline |
 
 ### Claude Code / Cursor `.mcp.json`
 
@@ -46,6 +63,14 @@ vaultgraph mcp-stdio                        # starts JSON-RPC 2.0 stdio MCP serv
   }
 }
 ```
+
+Or point directly to the virtualenv binary (e.g. `"/path/to/vaultgraph-core/.venv/bin/vaultgraph"` on macOS/Linux or `"C:\\path\\to\\vaultgraph-core\\.venv\\Scripts\\vaultgraph.exe"` on Windows).
+
+### Available MCP Tools (`2024-11-05` `stdio`)
+
+- `vg_query(query, top_k=5, mode="hybrid"|"baseline")`: Retrieve cross-control matches with matched graph entities.
+- `vg_graph_neighbors(entity, limit=20)`: Inspect 1-hop knowledge-graph neighbors in the sample corpus.
+- `vg_license_audit(target=...)`: Scan a target project directory for `AGPL` / `GPL` / `SSPL` / `CC-BY-NC` contamination.
 
 ---
 

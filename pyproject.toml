@@ -26,6 +26,11 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://qwnzkkldsfai.github.io/operation-self-sustain/"
+Repository = "https://github.com/qwnzkkldsfai/vaultgraph-core"
+Issues = "https://github.com/qwnzkkldsfai/vaultgraph-core/issues"
+
 [project.optional-dependencies]
 local = [
   "qdrant-client>=1.12.0",
