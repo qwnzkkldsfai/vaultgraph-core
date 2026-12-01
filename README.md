@@ -22,30 +22,43 @@ Most open-source local PDF/RAG stacks hide **AGPL-3.0** (`PyMuPDF` / `pymupdf4ll
 
 ---
 
-## `<60s` CLI & Golden Retrieval Eval Quickstart
+## `<60s` CLI, Docker OCI, `.mcpb` & Golden Retrieval Eval Quickstart
 
 ### Option 1: Zero-Setup One-Liner via `uvx` (Recommended)
 
 ```bash
-uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph doctor
-uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph license-audit
-uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph eval --golden --corpus sample
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core doctor
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core license-audit
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core eval --golden --corpus sample
 ```
 
 Register immediately in **Claude Code**:
 
 ```bash
-claude mcp add vaultgraph-core -- uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph mcp-stdio
+claude mcp add vaultgraph-core -- uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core mcp-stdio
 ```
 
-Or drop into Cursor / Claude Desktop `.mcp.json`:
+Or install in **Claude Desktop (1-Click `.mcpb`)** from [GitHub Releases](https://github.com/qwnzkkldsfai/vaultgraph-core/releases/latest) (`vaultgraph-core-mcp-*.mcpb`), or run via **OCI Docker (`ghcr.io`)** in Cursor / VS Code / Windsurf:
+
+```json
+{
+  "mcpServers": {
+    "vaultgraph-core": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "ghcr.io/qwnzkkldsfai/vaultgraph-core:0.1.2"]
+    }
+  }
+}
+```
+
+Or use `uvx` directly in `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "vaultgraph-core": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/qwnzkkldsfai/vaultgraph-core", "vaultgraph", "mcp-stdio"]
+      "args": ["--from", "git+https://github.com/qwnzkkldsfai/vaultgraph-core", "vaultgraph-core", "mcp-stdio"]
     }
   }
 }

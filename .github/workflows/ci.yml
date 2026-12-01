@@ -44,6 +44,12 @@ jobs:
           vaultgraph license-audit
           vaultgraph eval --golden --corpus sample
 
+      - name: Verify non-editable package install and dual CLI entrypoints
+        run: |
+          pip install --no-deps --force-reinstall .
+          vaultgraph self-check
+          vaultgraph-core self-check
+
       - name: Validate server.json against Official MCP Registry
         if: matrix.python-version == '3.12'
         run: |

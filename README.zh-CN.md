@@ -22,18 +22,18 @@
 
 ## 60 秒快速验证
 
-### 方式一：`uvx` 零配置一键运行（推荐）
+### 方式一：`uvx` 零配置一键运行 / Docker OCI / `.mcpb`（推荐）
 
 ```bash
-uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph doctor
-uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph license-audit
-uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph eval --golden --corpus sample
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core doctor
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core license-audit
+uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core eval --golden --corpus sample
 ```
 
-Claude Code 一键接入：
+Claude Code 一键接入（也支持直接使用 OCI 容器 `ghcr.io/qwnzkkldsfai/vaultgraph-core:0.1.2` 或在 [GitHub Releases](https://github.com/qwnzkkldsfai/vaultgraph-core/releases/latest) 一键下载 Claude Desktop `.mcpb` 包）：
 
 ```bash
-claude mcp add vaultgraph-core -- uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph mcp-stdio
+claude mcp add vaultgraph-core -- uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core mcp-stdio
 ```
 
 ### 方式二：本地克隆 / 离线 `.venv`

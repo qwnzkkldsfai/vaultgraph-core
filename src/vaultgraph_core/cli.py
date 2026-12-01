@@ -107,8 +107,10 @@ def _cmd_mcp_stdio(_args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    invoked = Path(sys.argv[0]).stem.lower() if sys.argv else "vaultgraph"
+    prog_name = "vaultgraph-core" if invoked == "vaultgraph-core" else "vaultgraph"
     parser = argparse.ArgumentParser(
-        prog="vaultgraph",
+        prog=prog_name,
         description="VaultGraph Core (MIT) — Clean-Room License Audit, Sample Graph+RRF Eval & Stdio MCP.",
     )
     parser.add_argument("--self-check", action="store_true", help="Run zero-dep self-check and exit.")

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import shutil
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -196,7 +199,7 @@ def test_adversarial_regressions_license_mcp_pep517_and_equal_topk(tmp_path: Pat
         assert 'extra == "local"' in meta_txt
 
 
-def test_mcp_registry_and_discovery_manifests(tmp_path: Path) -> None:
+def test_mcp_registry_and_discovery_manifests(tmp_path: Path, monkeypatch: Any) -> None:
     glama = json.loads((ROOT / "glama.json").read_text(encoding="utf-8"))
     assert "qwnzkkldsfai" in glama["maintainers"]
 
@@ -205,9 +208,16 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path) -> None:
     assert 1 <= len(server["description"]) <= 100
     assert server["version"] == __version__
     assert server["repository"]["source"] == "github"
-    assert server["packages"][0]["registryType"] == "mcpb"
-    assert server["packages"][0]["version"] == __version__
-    assert "mcp" in server["packages"][0]["identifier"].lower()
+    mcpb_pkg = next(p for p in server["packages"] if p.get("registryType") == "mcpb")
+    oci_pkg = next(p for p in server["packages"] if p.get("registryType") == "oci")
+    assert mcpb_pkg["version"] == __version__
+    assert "mcp" in mcpb_pkg["identifier"].lower()
+    assert oci_pkg["identifier"] == f"ghcr.io/qwnzkkldsfai/vaultgraph-core:{__version__}"
+    assert oci_pkg["transport"]["type"] == "stdio"
+
+    pyproject_txt = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'vaultgraph = "vaultgraph_core.cli:main"' in pyproject_txt
+    assert 'vaultgraph-core = "vaultgraph_core.cli:main"' in pyproject_txt
 
     for tool in MCP_TOOLS_SPEC:
         ann = tool.get("annotations", {})
@@ -297,6 +307,55 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path) -> None:
     lines = [json.loads(line) for line in proc.stdout.strip().splitlines()]
     assert len(lines) == 2 and lines[0]["result"]["serverInfo"]["version"] == __version__
     assert json.loads(lines[1]["result"]["content"][0]["text"])[0]["section_id"]
+
+    # Exercise server_json_path update preserving extra OCI package fields + non-editable wheel CWD fallback
+    staged_repo = tmp_path / "staged_repo"
+    for folder in ("src", "config", "eval"):
+        shutil.copytree(ROOT / folder, staged_repo / folder)
+    for root_file in ("LICENSE", "README.md", "README.zh-CN.md", "pyproject.toml", "_pep517.py"):
+        shutil.copy2(ROOT / root_file, staged_repo / root_file)
+    staged_server = staged_repo / "server.json"
+    srv_seed = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    for pkg in srv_seed["packages"]:
+        if pkg.get("registryType") == "oci":
+            pkg["runtimeHint"] = "docker"
+            pkg["runtimeArguments"] = [{"type": "named", "name": "--rm"}]
+    staged_server.write_text(json.dumps(srv_seed, indent=2) + "\n", encoding="utf-8")
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    import _pep517
+
+    monkeypatch.chdir(ROOT)
+    wheel_dir = tmp_path / "wheel_build"
+    wheel_dir.mkdir(parents=True, exist_ok=True)
+    built_whl = _pep517.build_wheel(str(wheel_dir))
+
+    env_wheel = os.environ.copy()
+    env_wheel["PYTHONPATH"] = str(wheel_dir / built_whl)
+    mod_proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "vaultgraph_core.mcpb_builder",
+            "--output-dir",
+            str(tmp_path / "wheel_mcpb"),
+            "--update-server-json",
+            str(staged_server),
+        ],
+        cwd=str(staged_repo),
+        env=env_wheel,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+    )
+    mod_out = json.loads(mod_proc.stdout)
+    assert mod_out["oci_identifier"] == f"ghcr.io/qwnzkkldsfai/vaultgraph-core:{__version__}"
+    updated_srv = json.loads(staged_server.read_text(encoding="utf-8"))
+    oci_after = next(p for p in updated_srv["packages"] if p.get("registryType") == "oci")
+    assert oci_after["runtimeHint"] == "docker"
+    assert oci_after["runtimeArguments"] == [{"type": "named", "name": "--rm"}]
+
 
 
 

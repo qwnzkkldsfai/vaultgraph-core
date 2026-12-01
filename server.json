@@ -3,7 +3,7 @@
   "name": "io.github.qwnzkkldsfai/vaultgraph-core",
   "title": "VaultGraph Core",
   "description": "AGPL-free GraphRAG license scanner, <60s eval harness & zero-dep stdio MCP server",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "websiteUrl": "https://qwnzkkldsfai.github.io/operation-self-sustain/",
   "repository": {
     "url": "https://github.com/qwnzkkldsfai/vaultgraph-core",
@@ -13,9 +13,16 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/qwnzkkldsfai/vaultgraph-core/releases/download/v0.1.1/vaultgraph-core-mcp-0.1.1.mcpb",
-      "version": "0.1.1",
-      "fileSha256": "008aa8bd3bb7ed718679b46aed8b28b8df0a76c5b1e017352c06c9ed98f106b7",
+      "identifier": "https://github.com/qwnzkkldsfai/vaultgraph-core/releases/download/v0.1.2/vaultgraph-core-mcp-0.1.2.mcpb",
+      "version": "0.1.2",
+      "fileSha256": "72013d9ac2866f5ab3ab3c0a43d587372be2605ed0f5529efc718b0b3e1ae75c",
+      "transport": {
+        "type": "stdio"
+      }
+    },
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/qwnzkkldsfai/vaultgraph-core:0.1.2",
       "transport": {
         "type": "stdio"
       }

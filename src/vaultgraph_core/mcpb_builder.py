@@ -10,7 +10,18 @@ import tomllib
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+
+def _resolve_default_root() -> Path:
+    candidate = Path(__file__).resolve().parents[2]
+    if (candidate / "pyproject.toml").is_file():
+        return candidate
+    cwd = Path.cwd()
+    if (cwd / "pyproject.toml").is_file():
+        return cwd
+    return candidate
+
+
+ROOT = _resolve_default_root()
 
 
 def _load_version(repo_root: Path) -> str:
@@ -31,6 +42,7 @@ def build_mcpb(
     output_dir: Path | None = None,
     server_json_path: Path | None = None,
     repo_slug: str = "qwnzkkldsfai/vaultgraph-core",
+    oci_image_repo: str | None = None,
 ) -> dict[str, str]:
     version = _load_version(repo_root)
     out_dir = output_dir or (repo_root / "dist")
@@ -121,9 +133,18 @@ def build_mcpb(
         raise AssertionError(f"Unexpected SHA-256 digest: {digest}")
 
     download_url = f"https://github.com/{repo_slug}/releases/download/v{version}/{mcpb_name}"
+    oci_base = (oci_image_repo or f"ghcr.io/{repo_slug.lower()}").rstrip("/")
     if server_json_path is not None:
         srv = json.loads(server_json_path.read_text(encoding="utf-8"))
         srv["version"] = version
+        existing_oci = next(
+            (p for p in srv.get("packages", []) if isinstance(p, dict) and p.get("registryType") == "oci"),
+            None,
+        )
+        oci_entry = dict(existing_oci) if isinstance(existing_oci, dict) else {}
+        oci_entry["registryType"] = "oci"
+        oci_entry["identifier"] = f"{oci_base}:{version}"
+        oci_entry.setdefault("transport", {"type": "stdio"})
         srv["packages"] = [
             {
                 "registryType": "mcpb",
@@ -131,23 +152,32 @@ def build_mcpb(
                 "version": version,
                 "fileSha256": digest,
                 "transport": {"type": "stdio"},
-            }
+            },
+            oci_entry,
         ]
         server_json_path.write_text(json.dumps(srv, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    return {"version": version, "mcpb_path": str(mcpb_path), "sha256": digest, "identifier": download_url}
+    return {
+        "version": version,
+        "mcpb_path": str(mcpb_path),
+        "sha256": digest,
+        "identifier": download_url,
+        "oci_identifier": f"{oci_base}:{version}",
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build vaultgraph-core MCPB bundle.")
-    parser.add_argument("--repo-root", type=Path, default=ROOT)
+    parser.add_argument("--repo-root", type=Path, default=_resolve_default_root())
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--update-server-json", type=Path, default=None)
+    parser.add_argument("--oci-image-repo", default=None)
     args = parser.parse_args(argv)
     res = build_mcpb(
         repo_root=args.repo_root,
         output_dir=args.output_dir,
         server_json_path=args.update_server_json,
+        oci_image_repo=args.oci_image_repo,
     )
     print(json.dumps(res, indent=2, ensure_ascii=False))
     return 0

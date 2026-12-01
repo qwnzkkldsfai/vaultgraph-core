@@ -5,7 +5,7 @@ backend-path = ["."]
 
 [project]
 name = "vaultgraph-core"
-version = "0.1.1"
+version = "0.1.2"
 description = "AGPL-free Open-Core CLI, clean-room license quarantine scanner, sample Graph+RRF eval harness, and zero-dependency stdio MCP server."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -45,6 +45,7 @@ dev = [
 
 [project.scripts]
 vaultgraph = "vaultgraph_core.cli:main"
+vaultgraph-core = "vaultgraph_core.cli:main"
 
 [tool.ruff]
 line-length = 108

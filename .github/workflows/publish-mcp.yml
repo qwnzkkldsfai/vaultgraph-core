@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
   id-token: write
 
 env:
@@ -31,8 +32,32 @@ jobs:
           pip install -e ".[dev]"
           ruff check .
           python -m pytest -q
+          pip install --no-deps --force-reinstall .
           vaultgraph self-check
-          vaultgraph eval --golden --corpus sample
+          vaultgraph-core self-check
+          vaultgraph-core eval --golden --corpus sample
+
+      - name: Verify release tag matches package version
+        run: |
+          set -euo pipefail
+          VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          TAG="v${VERSION}"
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" && "${GITHUB_REF_NAME:-}" != "${TAG}" ]]; then
+            echo "ERROR: tag '${GITHUB_REF_NAME}' != pyproject.toml '${TAG}'" >&2
+            exit 1
+          fi
+
+      - name: Build and push GHCR OCI container image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          IMAGE="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          echo "${GH_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build -t "${IMAGE}:${VERSION}" -t "${IMAGE}:latest" .
+          docker push "${IMAGE}:${VERSION}"
+          docker push "${IMAGE}:latest"
 
       - name: Build wheel, sdist, MCPB archive, and stamp server.json SHA-256
         run: |
@@ -44,7 +69,7 @@ jobs:
           print("Built wheel:", _pep517.build_wheel("dist"))
           print("Built sdist:", _pep517.build_sdist("dist"))
           PY
-          python -m vaultgraph_core.mcpb_builder --output-dir dist --update-server-json server.json
+          python -m vaultgraph_core.mcpb_builder --repo-root . --output-dir dist --update-server-json server.json
           cat server.json
 
       - name: Validate stamped server.json via Official MCP Registry API
