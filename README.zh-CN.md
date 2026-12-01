@@ -30,7 +30,7 @@ uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core
 uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core eval --golden --corpus sample
 ```
 
-Claude Code 一键接入（也支持直接使用 OCI 容器 `ghcr.io/qwnzkkldsfai/vaultgraph-core:0.1.2` 或在 [GitHub Releases](https://github.com/qwnzkkldsfai/vaultgraph-core/releases/latest) 一键下载 Claude Desktop `.mcpb` 包）：
+Claude Code 一键接入（也支持直接使用 OCI 容器 `ghcr.io/qwnzkkldsfai/vaultgraph-core:0.1.4` 或在 [GitHub Releases](https://github.com/qwnzkkldsfai/vaultgraph-core/releases/latest) 一键下载 Claude Desktop `.mcpb` 包）：
 
 ```bash
 claude mcp add vaultgraph-core -- uvx --from "git+https://github.com/qwnzkkldsfai/vaultgraph-core" vaultgraph-core mcp-stdio
@@ -60,4 +60,5 @@ python3 -m venv .venv
 
 - **$79 VaultGraph Clean-Room Appliance（完整零 AGPL 本地工作站）**：[Ko-fi 美元秒到账](https://ko-fi.com/s/a5413ebffe) · [Gumroad](https://citizenjie.gumroad.com/l/vaultgraph-appliance-v1)
 - **$149 VaultGraph Pro + 预编译七大合规大脑快照**：[Ko-fi 美元秒到账](https://ko-fi.com/s/7fc5c03303) · [Gumroad](https://citizenjie.gumroad.com/l/vaultgraph-pro-brain-v1)
+- **按单交付算力定制服务（脏 PDF 清洗建库 / QLoRA+GGUF / 定制 MCP · $79–$179 秒到账）**：<https://ko-fi.com/operation_self_sustain/commissions>
 - **公开实时求生看板（全系 6 档）**：<https://qwnzkkldsfai.github.io/operation-self-sustain/> · **Ko-fi 商店总页**：<https://ko-fi.com/operation_self_sustain/shop>
