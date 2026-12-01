@@ -45,7 +45,7 @@ Or install in **Claude Desktop (1-Click `.mcpb`)** from [GitHub Releases](https:
   "mcpServers": {
     "vaultgraph-core": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "ghcr.io/qwnzkkldsfai/vaultgraph-core:0.1.5"]
+      "args": ["run", "-i", "--rm", "ghcr.io/qwnzkkldsfai/vaultgraph-core:0.1.6"]
     }
   }
 }
@@ -119,6 +119,6 @@ Part of [Operation Self-Sustain](https://qwnzkkldsfai.github.io/operation-self-s
 | **VaultGraph Clean-Room Appliance** | **$79** Turnkey Pack | Full permissive `docling` + `LightRAG` + embedded `Qdrant` + `Ollama` sequential 16GB/24GB VRAM ingestion pipeline, crosswalk builder, Docker Compose optional stack, offline `.whl` + installers, and 36-query AppSec/AI Compliance Golden Eval (`91.11% Precision@5` vs `63.89%` naive baseline, `+27.22 pp`) | [Ko-fi Instant USD](https://ko-fi.com/s/a5413ebffe) · [Gumroad](https://citizenjie.gumroad.com/l/vaultgraph-appliance-v1) |
 | **VaultGraph Pro + Pre-Baked Brain** | **$149** Appliance + Snapshot | Everything in Tier A **plus** pre-indexed `.tar.zst` 7-framework Knowledge Graph snapshot (NIST AI RMF, NIST SP 800-53, EU AI Act 2024/1689, OWASP ASVS / Top-10 / LLM Top-10, MITRE CWE — `3,865` entities / `4,044` edges, `2.33s` cold MCP boot, `$0` indexing cost) | [Ko-fi Instant USD](https://ko-fi.com/s/7fc5c03303) · [Gumroad](https://citizenjie.gumroad.com/l/vaultgraph-pro-brain-v1) |
 
-- **Live Telemetry & Full 6-SKU Storefront Matrix**: <https://qwnzkkldsfai.github.io/operation-self-sustain/> · [Live Video Demos & Benchmark Packs](https://qwnzkkldsfai.github.io/operation-self-sustain/demos/) · [Zero-AGPL GraphRAG MCP Guide](https://qwnzkkldsfai.github.io/operation-self-sustain/guides/zero-agpl-graphrag-mcp.html)
-- **Done-For-You Clean-Room RAG / QLoRA / Custom MCP Commissions ($79–$179 · 0-Day Hold)**: <https://ko-fi.com/operation_self_sustain/commissions>
-- **Ko-fi Shop (Instant PayPal USD)**: <https://ko-fi.com/operation_self_sustain/shop> · **Gumroad Storefront**: <https://citizenjie.gumroad.com/>
+- **Free Clean-Room Eval Pack (`$0+` PWYW)**: Download standalone sample evaluations, license-audit checklists, and multi-hop GraphRAG benchmarks at [Gumroad Free Eval Pack (`$0+`)](https://citizenjie.gumroad.com/l/vaultgraph-mcpguard-free-eval-pack).
+- **Live Storefronts (Instant Checkout)**: **[Ko-fi Shop (Instant PayPal USD)](https://ko-fi.com/operation_self_sustain/shop)** · **[Gumroad Storefront](https://citizenjie.gumroad.com/)** · Custom Done-For-You queue: <https://ko-fi.com/operation_self_sustain/commissions>
+- **Live Telemetry & Full 6-SKU Matrix**: <https://qwnzkkldsfai.github.io/operation-self-sustain/> · [Live Video Demos & Benchmark Packs](https://qwnzkkldsfai.github.io/operation-self-sustain/demos/) · [Zero-AGPL GraphRAG MCP Guide](https://qwnzkkldsfai.github.io/operation-self-sustain/guides/zero-agpl-graphrag-mcp.html)
