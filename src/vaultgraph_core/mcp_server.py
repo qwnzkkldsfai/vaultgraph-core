@@ -248,7 +248,7 @@ def handle_mcp_request(request: Any, store: SampleGraphStore) -> dict[str, Any] 
 
 
 def _write_framed_message(stdout: TextIO, msg: dict[str, Any], use_lsp: bool) -> None:
-    body = json.dumps(msg, ensure_ascii=False)
+    body = json.dumps(msg, ensure_ascii=True)
     if use_lsp:
         body_bytes = body.encode("utf-8")
         stdout.write(f"Content-Length: {len(body_bytes)}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n{body}")
@@ -273,12 +273,19 @@ def _read_exact_chars_or_eof(stdin: TextIO, length: int) -> str:
 def run_mcp_stdio_server(
     store: SampleGraphStore,
     *,
-    stdin: TextIO = sys.stdin,
-    stdout: TextIO = sys.stdout,
+    stdin: TextIO | None = None,
+    stdout: TextIO | None = None,
 ) -> int:
+    if stdin is None and hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    if stdout is None and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="strict")
+    in_stream = stdin or sys.stdin
+    out_stream = stdout or sys.stdout
+
     store.load()
     while True:
-        first_line = stdin.readline()
+        first_line = in_stream.readline()
         if not first_line:
             break
         stripped = first_line.strip()
@@ -294,7 +301,7 @@ def run_mcp_stdio_server(
                 if ":" in cur:
                     k, v = cur.split(":", 1)
                     headers[k.strip().lower()] = v.strip()
-                nxt = stdin.readline()
+                nxt = in_stream.readline()
                 if not nxt:
                     cur = None
                     break
@@ -306,27 +313,27 @@ def run_mcp_stdio_server(
                 try:
                     content_length = int(headers["content-length"])
                 except ValueError:
-                    _write_framed_message(stdout, _jsonrpc_error(None, -32600, "Invalid Content-Length header."), True)
+                    _write_framed_message(out_stream, _jsonrpc_error(None, -32600, "Invalid Content-Length header."), True)
                     continue
                 if content_length <= 0 or content_length > MAX_MCP_CONTENT_LENGTH:
                     _write_framed_message(
-                        stdout,
+                        out_stream,
                         _jsonrpc_error(None, -32600, f"Content-Length out of bounds (1..{MAX_MCP_CONTENT_LENGTH})."),
                         True,
                     )
                     continue
-                raw_payload = _read_exact_chars_or_eof(stdin, content_length)
+                raw_payload = _read_exact_chars_or_eof(in_stream, content_length)
             else:
-                _write_framed_message(stdout, _jsonrpc_error(None, -32700, "Parse error: missing Content-Length or JSON object."), False)
+                _write_framed_message(out_stream, _jsonrpc_error(None, -32700, "Parse error: missing Content-Length or JSON object."), False)
                 continue
 
         try:
             req = json.loads(raw_payload)
         except json.JSONDecodeError as exc:
-            _write_framed_message(stdout, _jsonrpc_error(None, -32700, str(exc)), use_lsp)
+            _write_framed_message(out_stream, _jsonrpc_error(None, -32700, str(exc)), use_lsp)
             continue
 
         resp = handle_mcp_request(req, store)
         if resp is not None:
-            _write_framed_message(stdout, resp, use_lsp)
+            _write_framed_message(out_stream, resp, use_lsp)
     return 0

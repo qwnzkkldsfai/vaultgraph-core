@@ -293,18 +293,21 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path, monkeypatch: Any) 
     proc_in = "\n".join(
         [
             json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize"}),
-            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "vg_query", "arguments": {"query": "CWE-89", "top_k": 1}}}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "vg_query", "arguments": {"query": "CWE-89 — emdash", "top_k": 1}}}),
         ]
     ) + "\n"
+    proc_env = os.environ.copy()
+    proc_env.pop("PYTHONUTF8", None)
+    proc_env.pop("PYTHONIOENCODING", None)
     proc = subprocess.run(
         [sys.executable, str(unpack_dir / "server" / "main.py")],
-        input=proc_in,
-        text=True,
+        input=proc_in.encode("utf-8"),
+        env=proc_env,
         capture_output=True,
         timeout=15,
         check=True,
     )
-    lines = [json.loads(line) for line in proc.stdout.strip().splitlines()]
+    lines = [json.loads(line) for line in proc.stdout.decode("utf-8").strip().splitlines()]
     assert len(lines) == 2 and lines[0]["result"]["serverInfo"]["version"] == __version__
     assert json.loads(lines[1]["result"]["content"][0]["text"])[0]["section_id"]
 
