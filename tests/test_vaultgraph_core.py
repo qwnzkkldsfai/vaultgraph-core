@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -211,7 +212,11 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path, monkeypatch: Any) 
     mcpb_pkg = next(p for p in server["packages"] if p.get("registryType") == "mcpb")
     oci_pkg = next(p for p in server["packages"] if p.get("registryType") == "oci")
     assert mcpb_pkg["version"] == __version__
-    assert "mcp" in mcpb_pkg["identifier"].lower()
+    assert mcpb_pkg["identifier"] == (
+        f"https://github.com/qwnzkkldsfai/vaultgraph-core/releases/download/"
+        f"v{__version__}/vaultgraph-core-mcp-{__version__}.mcpb"
+    )
+    assert re.fullmatch(r"[0-9a-f]{64}", str(mcpb_pkg.get("fileSha256", "")))
     assert oci_pkg["identifier"] == f"ghcr.io/qwnzkkldsfai/vaultgraph-core:{__version__}"
     assert oci_pkg["transport"]["type"] == "stdio"
 
@@ -276,10 +281,22 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path, monkeypatch: Any) 
     assert "uvx --from" in readme_txt
 
     built = build_mcpb(repo_root=ROOT, output_dir=tmp_path / "mcpb_out")
+    built_repeat = build_mcpb(repo_root=ROOT, output_dir=tmp_path / "mcpb_out_repeat")
     mcpb_file = Path(built["mcpb_path"])
     assert mcpb_file.is_file()
-    assert built["sha256"] == server["packages"][0]["fileSha256"]
-    assert built["identifier"] == server["packages"][0]["identifier"]
+    assert re.fullmatch(r"[0-9a-f]{64}", built["sha256"])
+    assert built["sha256"] == built_repeat["sha256"]
+    assert built["identifier"] == mcpb_pkg["identifier"]
+    if (ROOT / ".git").exists() and shutil.which("git"):
+        tag_proc = subprocess.run(
+            ["git", "-C", str(ROOT), "tag", "--points-at", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if tag_proc.returncode == 0 and f"v{__version__}" in tag_proc.stdout.splitlines():
+            assert built["sha256"] == mcpb_pkg["fileSha256"]
     unpack_dir = tmp_path / "mcpb_unpacked"
     with zipfile.ZipFile(mcpb_file) as zf:
         names = zf.namelist()
@@ -355,6 +372,8 @@ def test_mcp_registry_and_discovery_manifests(tmp_path: Path, monkeypatch: Any) 
     mod_out = json.loads(mod_proc.stdout)
     assert mod_out["oci_identifier"] == f"ghcr.io/qwnzkkldsfai/vaultgraph-core:{__version__}"
     updated_srv = json.loads(staged_server.read_text(encoding="utf-8"))
+    updated_mcpb = next(p for p in updated_srv["packages"] if p.get("registryType") == "mcpb")
+    assert updated_mcpb["fileSha256"] == built["sha256"]
     oci_after = next(p for p in updated_srv["packages"] if p.get("registryType") == "oci")
     assert oci_after["runtimeHint"] == "docker"
     assert oci_after["runtimeArguments"] == [{"type": "named", "name": "--rm"}]
@@ -416,6 +435,164 @@ def test_pep517_metadata_includes_rich_fields_and_readme(tmp_path: Path, monkeyp
         assert "https://qwnzkkldsfai.github.io/operation-self-sustain/demos/" in body
 
 
+def test_pep517_excludes_local_junk_and_worktrees(tmp_path: Path, monkeypatch: Any) -> None:
+    import importlib.util
+    import tarfile
+
+    staged_repo = tmp_path / "staged_repo"
+    staged_repo.mkdir()
+    for folder in ("src", "config", "eval", "tests"):
+        shutil.copytree(
+            ROOT / folder,
+            staged_repo / folder,
+            ignore=shutil.ignore_patterns(
+                "__pycache__",
+                "*.pyc",
+                "*.pyo",
+                "*.pyd",
+                ".DS_Store",
+                "Thumbs.db",
+                "desktop.ini",
+                "*.bak",
+                "*.orig",
+                "*.tmp",
+                "AUDIT_RECEIPT.json",
+                "*.AUDIT_RECEIPT.json",
+            ),
+        )
+    for root_file in (
+        "LICENSE",
+        "README.md",
+        "README.zh-CN.md",
+        "pyproject.toml",
+        "_pep517.py",
+        ".gitignore",
+        "Dockerfile",
+        "glama.json",
+        "server.json",
+        "smithery.yaml",
+    ):
+        src_file = ROOT / root_file
+        if src_file.is_file():
+            shutil.copy2(src_file, staged_repo / root_file)
+
+    spec = importlib.util.spec_from_file_location("_pep517_hygiene_test", staged_repo / "_pep517.py")
+    assert spec is not None and spec.loader is not None
+    backend = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(backend)
+
+    monkeypatch.chdir(staged_repo)
+
+    clean_dist = tmp_path / "clean_dist"
+    clean_sdist = backend.build_sdist(str(clean_dist))
+    clean_wheel = backend.build_wheel(str(clean_dist))
+
+    with tarfile.open(clean_dist / clean_sdist, "r:gz") as tf:
+        clean_tar_names = set(tf.getnames())
+    with zipfile.ZipFile(clean_dist / clean_wheel, "r") as zf:
+        clean_wheel_names = set(zf.namelist())
+
+    top = f"vaultgraph_core-{__version__}"
+    for expected_member in (
+        f"{top}/PKG-INFO",
+        f"{top}/pyproject.toml",
+        f"{top}/_pep517.py",
+        f"{top}/LICENSE",
+        f"{top}/README.md",
+        f"{top}/README.zh-CN.md",
+        f"{top}/config/license_quarantine.json",
+        f"{top}/eval/sample_corpus.json",
+        f"{top}/eval/sample_queries.json",
+        f"{top}/src/vaultgraph_core/__init__.py",
+        f"{top}/src/vaultgraph_core/cli.py",
+        f"{top}/src/vaultgraph_core/license_guard.py",
+        f"{top}/tests/test_vaultgraph_core.py",
+    ):
+        assert expected_member in clean_tar_names
+
+    junk_rel_paths = (
+        "AUDIT_RECEIPT.json",
+        "foo.AUDIT_RECEIPT.json",
+        "src/vaultgraph_core/nested.AUDIT_RECEIPT.json",
+        "config/AUDIT_RECEIPT.json",
+        "eval/bar.AUDIT_RECEIPT.json",
+        ".DS_Store",
+        "src/vaultgraph_core/.DS_Store",
+        "Thumbs.db",
+        "desktop.ini",
+        "stale.bak",
+        "patch.orig",
+        "temp.tmp",
+        "src/vaultgraph_core/temp.tmp",
+        ".worktrees/safe-dev/src/leak.py",
+        ".worktrees/AUDIT_RECEIPT.json",
+        "subdir/.WORKTREES/leak2.py",
+        ".WORKTREES/case_leak.py",
+    )
+    for rel in junk_rel_paths:
+        target = staged_repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("dummy junk\n", encoding="utf-8")
+
+    dirty_dist = tmp_path / "dirty_dist"
+    dirty_sdist = backend.build_sdist(str(dirty_dist))
+    dirty_wheel = backend.build_wheel(str(dirty_dist))
+
+    with tarfile.open(dirty_dist / dirty_sdist, "r:gz") as tf:
+        dirty_tar_names = set(tf.getnames())
+    with zipfile.ZipFile(dirty_dist / dirty_wheel, "r") as zf:
+        dirty_wheel_names = set(zf.namelist())
+
+    assert dirty_tar_names == clean_tar_names
+    assert dirty_wheel_names == clean_wheel_names
+    for forbidden_rel in junk_rel_paths:
+        assert f"{top}/{forbidden_rel}" not in dirty_tar_names
+    assert not any(
+        ".worktrees" in {seg.lower() for seg in name.split("/")}
+        or name.lower().endswith(
+            ("audit_receipt.json", ".ds_store", "thumbs.db", "desktop.ini", ".bak", ".orig", ".tmp")
+        )
+        for name in dirty_tar_names | dirty_wheel_names
+    )
+
+    gitignore_entries = {
+        line.strip()
+        for line in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    }
+    assert {".worktrees/", "AUDIT_RECEIPT.json", "*.AUDIT_RECEIPT.json"}.issubset(gitignore_entries)
 
 
+def test_license_guard_skips_worktrees_directory(tmp_path: Path) -> None:
+    repo_root = tmp_path / "repo_with_worktree"
+    repo_root.mkdir()
+    (repo_root / "clean.py").write_text("import json\n", encoding="utf-8")
+
+    wt_pkg = repo_root / ".worktrees" / "feature-branch" / "src"
+    wt_pkg.mkdir(parents=True)
+    (wt_pkg / "contaminated.py").write_text("import fitz\nimport pymupdf4llm\n", encoding="utf-8")
+    (repo_root / ".worktrees" / "feature-branch" / "requirements.txt").write_text(
+        "marker-pdf>=1.0.0\n",
+        encoding="utf-8",
+    )
+    (repo_root / ".worktrees" / "feature-branch" / "pyproject.toml").write_text(
+        '[project]\nname = "wt-dirty"\nversion = "0.0.1"\ndependencies = ["pymupdf>=1.0"]\n',
+        encoding="utf-8",
+    )
+    upper_wt_pkg = repo_root / "subdir" / ".WORKTREES"
+    upper_wt_pkg.mkdir(parents=True)
+    (upper_wt_pkg / "leak2.py").write_text("import fitz\n", encoding="utf-8")
+
+    rep = audit_directory(repo_root, check_installed=False)
+    assert rep.passed is True
+    assert rep.scanned_files == 1
+    assert rep.violations == []
+
+    active_wt = repo_root / ".worktrees" / "active-worktree"
+    active_wt.mkdir(parents=True)
+    (active_wt / "leak.py").write_text("import fitz\n", encoding="utf-8")
+    active_rep = audit_directory(active_wt, check_installed=False)
+    assert active_rep.scanned_files == 1
+    assert active_rep.passed is False
+    assert [v.package for v in active_rep.violations] == ["fitz"]
 

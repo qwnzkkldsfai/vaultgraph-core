@@ -12,8 +12,37 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-SKIP_DIRS = {"__pycache__", ".git", ".venv", ".worktrees", "venv", ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build"}
-SKIP_SUFFIXES = {".pyc", ".pyo", ".pyd"}
+SKIP_DIRS = {
+    "__pycache__",
+    ".git",
+    ".venv",
+    ".worktrees",
+    "venv",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    "dist",
+    "build",
+}
+_SKIP_DIRS_LOWER = {name.lower() for name in SKIP_DIRS}
+SKIP_SUFFIXES = {".pyc", ".pyo", ".pyd", ".bak", ".orig", ".tmp"}
+_SKIP_SUFFIXES_TUPLE = tuple(sorted(SKIP_SUFFIXES))
+SKIP_FILES = {"AUDIT_RECEIPT.json", ".DS_Store", "Thumbs.db", "desktop.ini"}
+_SKIP_FILES_LOWER = {name.lower() for name in SKIP_FILES}
+SKIP_FILE_SUFFIXES = (".audit_receipt.json",)
+
+
+def _should_skip_rel_path(rel_path: Path) -> bool:
+    """Return True if a relative archive candidate path should be excluded."""
+    if any(
+        part.lower() in _SKIP_DIRS_LOWER or part.lower().endswith(".egg-info")
+        for part in rel_path.parts
+    ):
+        return True
+    name_low = rel_path.name.lower()
+    if name_low in _SKIP_FILES_LOWER or name_low.endswith(SKIP_FILE_SUFFIXES):
+        return True
+    return name_low.endswith(_SKIP_SUFFIXES_TUPLE)
 
 
 def _normalize_md_body(text: str) -> str:
@@ -246,7 +275,7 @@ def build_wheel(
     entries: list[tuple[str, bytes]] = []
     pkg_src = Path("src") / "vaultgraph_core"
     for p in sorted(pkg_src.rglob("*")):
-        if not p.is_file() or any(part in SKIP_DIRS for part in p.parts) or p.suffix.lower() in SKIP_SUFFIXES:
+        if not p.is_file() or _should_skip_rel_path(p):
             continue
         entries.append((p.relative_to(Path("src")).as_posix(), p.read_bytes()))
 
@@ -254,6 +283,8 @@ def build_wheel(
         src_dir = Path(folder)
         if src_dir.is_dir():
             for f in sorted(src_dir.glob("*.json")):
+                if not f.is_file() or _should_skip_rel_path(f):
+                    continue
                 entries.append((f"vaultgraph_core/data/{subdir}/{f.name}", f.read_bytes()))
 
     meta_files = _dist_info_files(name, version, summary, requires_python, scripts, dependencies, extras, urls)
@@ -308,12 +339,10 @@ def build_sdist(
         for item in sorted(root.rglob("*")):
             if not item.is_file():
                 continue
-            rel_parts = item.relative_to(root).parts
-            if any(part in SKIP_DIRS or part.endswith(".egg-info") for part in rel_parts):
+            rel_path = item.relative_to(root)
+            if _should_skip_rel_path(rel_path):
                 continue
-            if item.suffix.lower() in SKIP_SUFFIXES:
-                continue
-            arcname = f"{top_dir}/{item.relative_to(root).as_posix()}"
+            arcname = f"{top_dir}/{rel_path.as_posix()}"
             tf.add(item, arcname=arcname)
 
     return sdist_name

@@ -201,12 +201,22 @@ def audit_directory(
     violations: list[LicenseViolation] = []
     scanned = 0
 
-    skip_dirs = {"__pycache__", ".git", ".venv", "venv", ".pytest_cache", ".ruff_cache", "build", "dist"}
+    skip_dirs_lower = {
+        "__pycache__",
+        ".git",
+        ".venv",
+        ".worktrees",
+        "venv",
+        ".pytest_cache",
+        ".ruff_cache",
+        "build",
+        "dist",
+    }
     for path in sorted(root.rglob("*")):
         if not path.is_file():
             continue
         rel_obj = path.relative_to(root)
-        if any(part in skip_dirs for part in rel_obj.parts[:-1]):
+        if any(part.lower() in skip_dirs_lower for part in rel_obj.parts[:-1]):
             continue
         rel = rel_obj.as_posix()
         if path.suffix == ".py":
